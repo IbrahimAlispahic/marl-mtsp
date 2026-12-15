@@ -11,8 +11,12 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 data/
+# only shipped run summaries are committed
 runs/*
-!runs/*/
+!runs/abl_*_full/
+!runs/dqn_general/
+!runs/reinforce_general/
+!runs/dqn_fixed_4a20t/
 runs/*/*
 !runs/*/summary.json
 models/*/latest.pt
