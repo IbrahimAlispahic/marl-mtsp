@@ -89,6 +89,7 @@ class DQNConfig(_Base):
     per_alpha: float = 0.6
     per_beta: float = 0.4
     grad_clip: float = 10.0
+    loss: Literal["huber", "mse"] = "huber"
 
 
 class ReinforceConfig(_Base):

@@ -47,7 +47,8 @@ class DQNLearner:
                 q2 = self.target(o2_t).max(1).values
             y = torch.from_numpy(r) + c.gamma * (1.0 - torch.from_numpy(d)) * q2
         td = q - y
-        loss = (torch.from_numpy(w) * F.huber_loss(q, y, reduction="none")).mean()
+        per_sample = F.huber_loss(q, y, reduction="none") if c.loss == "huber" else F.mse_loss(q, y, reduction="none")
+        loss = (torch.from_numpy(w) * per_sample).mean()
         self.opt.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(self.net.parameters(), c.grad_clip)

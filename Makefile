@@ -1,4 +1,4 @@
-.PHONY: setup dev backend frontend test lint e2e train-default eval-default docker clean
+.PHONY: paper-a setup dev backend frontend test lint e2e train-default eval-default docker clean
 
 BACK := backend
 PY := $(BACK)/.venv/bin/python
@@ -39,6 +39,9 @@ e2e:
 # Reproduce all shipped models, ablation runs and eval reports (~9 min on a 14-core M3 Max)
 train-default:
 	cd $(BACK) && .venv/bin/python -m marl_mtsp.ship --workers 6
+
+paper-a:  ## Paper A: 14 ablation arms x 5 seeds, eval, report (~30-40 min)
+	cd backend && .venv/bin/python -m marl_mtsp.paper_a --workers 6
 
 eval-default:
 	cd $(BACK) && .venv/bin/python -m marl_mtsp.ship --stage eval

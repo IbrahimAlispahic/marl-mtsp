@@ -22,3 +22,6 @@ runs/*/*
 models/*/latest.pt
 models/*/*.tmp
 .DS_Store
+
+# Paper A working data (models, curves, metrics DB); results.* and figures/ are tracked
+experiments/paper_a/work/
