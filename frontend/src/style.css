@@ -530,3 +530,13 @@ pre.md {
 .run-list .tag {
   flex-shrink: 0;
 }
+
+.demo-badge {
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--border, #ccc);
+  opacity: 0.8;
+}

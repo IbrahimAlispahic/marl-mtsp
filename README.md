@@ -22,6 +22,13 @@ docker compose up --build   # one container, app on http://localhost:8000
 
 Requirements: Python 3.11, Node ≥ 20, CPU only (PyTorch CPU build).
 
+### Hosting (Railway or any Docker host)
+
+The `Dockerfile` builds the frontend and serves it from FastAPI on `$PORT` (default 8000); `railway.json` points
+Railway at it with a `/api/health` health check. Set `MARL_MTSP_DEMO=1` on a public deployment: simulation, model
+browsing and small evaluations stay on, while training jobs, training presets and model deletion return 403 (the UI
+shows a "public demo" badge). Set `MARL_MTSP_MAX_JOBS=1` to cap concurrent eval jobs.
+
 ## Architecture
 
 ```mermaid

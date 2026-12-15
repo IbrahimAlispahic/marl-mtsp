@@ -52,7 +52,7 @@ def wait_job(c: TestClient, jid: int, timeout: float = 120) -> dict[str, Any]:
 
 
 def test_basic_endpoints(client: TestClient) -> None:
-    assert client.get("/api/health").json() == {"ok": True}
+    assert client.get("/api/health").json()["ok"] is True
     d = client.get("/api/config/defaults").json()
     assert d["config"]["algo"] == "dqn" and "properties" in d["schema"]
     assert client.get("/api/baselines").json() == ["random", "greedy", "classical"]
@@ -204,3 +204,20 @@ def test_train_job_stop(client: TestClient) -> None:
     j = wait_job(client, j["id"])
     assert j["status"] == "stopped", j["error"]
     assert any(m["name"] == "tiny_stop" for m in client.get("/api/models").json())
+
+
+def test_public_demo_mode(client: TestClient, tiny_model: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import api.main as main
+
+    monkeypatch.setattr(main, "DEMO", True)
+    assert client.get("/api/health").json()["demo"] is True
+    assert (
+        client.post("/api/jobs/train", json={"config": {"name": "x", "total_env_steps": 1000}}).status_code
+        == 403
+    )
+    assert client.delete(f"/api/models/{tiny_model}").status_code == 403
+    assert client.post("/api/presets/soft_update?variant=quick").status_code == 403
+    big = {"policies": [{"kind": "baseline", "name": "greedy"}], "grid": [[1, 2]], "episodes": 500}
+    assert client.post("/api/jobs/eval", json=big).status_code == 403
+    ok = {"policies": [{"kind": "baseline", "name": "greedy"}], "grid": [[1, 2]], "episodes": 3}
+    assert client.post("/api/jobs/eval", json=ok).status_code == 200

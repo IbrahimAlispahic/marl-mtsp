@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import os
 import zipfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -71,6 +72,14 @@ def _model_or_404(name: str) -> None:
         raise HTTPException(404, f"model {name!r} not found")
 
 
+DEMO = os.environ.get("MARL_MTSP_DEMO") == "1"  # public deployment: simulation + small evals only
+
+
+def _no_demo(what: str) -> None:
+    if DEMO:
+        raise HTTPException(403, f"{what} is disabled in the public demo; run the app locally to use it")
+
+
 def _not_shipped(name: str) -> None:
     """Training jobs overwrite models/<name>/; never let them clobber a shipped model."""
     try:
@@ -86,7 +95,7 @@ def _not_shipped(name: str) -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, bool]:
-    return {"ok": True}
+    return {"ok": True, "demo": DEMO}
 
 
 @app.get("/api/config/defaults")
@@ -140,6 +149,7 @@ def model_download(name: str) -> Response:
 
 @app.delete("/api/models/{name}")
 def model_delete(name: str) -> dict[str, bool]:
+    _no_demo("deleting models")
     _model_or_404(name)
     _not_shipped(name)
     reg.delete_model(name)
@@ -174,11 +184,14 @@ def list_jobs() -> list[dict[str, Any]]:
 
 @app.post("/api/jobs/train")
 def job_train(body: TrainBody) -> dict[str, Any]:
+    _no_demo("training")
     _not_shipped(body.config.name)
     return jobs.job_dict(jobs.create_train(body.config))
 
 
 def _check_eval(body: EvalBody) -> None:
+    if DEMO and (body.episodes > 100 or len(body.grid) * len(body.policies) > 12):
+        raise HTTPException(403, "public demo limit: at most 100 episodes and 12 policy x config cells")
     for n, m in body.grid:
         if not (1 <= n <= N_AGENTS_MAX and 1 <= m <= N_TARGETS_MAX):
             raise HTTPException(422, f"grid entry {n}x{m} out of range")
@@ -211,6 +224,7 @@ def job_stop(job_id: int) -> dict[str, Any]:
 def job_relaunch(job_id: int) -> dict[str, Any]:
     j = _job_or_404(job_id)
     if j.kind == "train":
+        _no_demo("training")
         _not_shipped(j.name)
     return jobs.job_dict(jobs.relaunch(j))
 
@@ -275,6 +289,10 @@ def preset_list() -> list[dict[str, Any]]:
 def preset_run(
     preset_id: str, variant: str = Query("quick", pattern="^(quick|full)$")
 ) -> list[dict[str, Any]]:
+    if DEMO and preset_id not in presets.EVAL_PRESETS:
+        _no_demo("training presets")
+    if DEMO:
+        variant = "quick"
     if preset_id in presets.EVAL_PRESETS:
         title, _desc, specs, grid = presets.EVAL_PRESETS[preset_id]
         body = EvalBody(policies=specs, grid=grid, episodes=EVAL_EPISODES[variant])

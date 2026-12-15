@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Job, Metrics, ModelDetail, ModelMeta, TrainConfig, Trajectory } from './api'
 import { api, wsUrl } from './api'
 import { type AlgoUi, ENUMS, deepMerge, fieldKind, fmtDuration, fmtTime, formatField, getAlgoUi, getPath, groupFields, mergeSeries, parseField, setAlgoUi, setPath } from './lib'
-import { Chart, PALETTE, Toast, TrajectoryModal, usePoll } from './ui'
+import { Chart, PALETTE, Toast, TrajectoryModal, useDemo, usePoll } from './ui'
 
 export const TRAIN_CHARTS: [string, string][] = [
   ['episode_reward', 'total reward'],
@@ -19,6 +19,7 @@ export const TRAIN_CHARTS: [string, string][] = [
 ]
 
 export function TrainPage() {
+  const demo = useDemo()
   const [defaults, setDefaults] = useState<TrainConfig | null>(null)
   const [cfg, setCfg] = useState<TrainConfig | null>(null)
   const [models, setModels] = useState<ModelMeta[]>([])
@@ -173,7 +174,13 @@ export function TrainPage() {
                 )}
               </select>
             </label>
-            <button className="primary" onClick={submit} disabled={!cfg} data-testid="train-submit">
+            <button
+              className="primary"
+              onClick={submit}
+              disabled={!cfg || demo}
+              title={demo ? 'Training is disabled in the public demo; run the app locally to train' : undefined}
+              data-testid="train-submit"
+            >
               Start training
             </button>
           </div>

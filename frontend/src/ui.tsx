@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
 import type { EvalRow, Series, Trajectory, XY } from './api'
+import { api } from './api'
 import { drawBoxes, drawScene } from './draw'
 import { AGENT_COLORS, boxStats, ema, fmt, fmtSI, playerTick } from './lib'
 
@@ -275,4 +276,15 @@ export function download(name: string, blob: Blob) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+// Public demo deployments (MARL_MTSP_DEMO=1) disable training and model deletion server-side.
+const demoMode: Promise<boolean> = api<{ demo?: boolean }>('/health').then((h) => !!h.demo, () => false)
+
+export function useDemo(): boolean {
+  const [demo, setDemo] = useState(false)
+  useEffect(() => {
+    void demoMode.then(setDemo)
+  }, [])
+  return demo
 }

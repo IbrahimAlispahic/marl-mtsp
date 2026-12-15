@@ -12,11 +12,13 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 COPY backend/pyproject.toml backend/
 COPY backend/marl_mtsp backend/marl_mtsp
 COPY backend/api backend/api
-RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ./backend
+# CPU-only torch first (the default PyPI wheel on x86 pulls in CUDA, several GB)
+RUN pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -e ./backend
 COPY backend/configs backend/configs
 COPY models models
 COPY runs runs
 COPY --from=web /app/frontend/dist frontend/dist
 WORKDIR /app/backend
 EXPOSE 8000
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Railway (and similar hosts) inject PORT; default 8000 for docker compose
+CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=*"]

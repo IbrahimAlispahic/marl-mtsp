@@ -4,6 +4,7 @@ import { ExperimentsPage } from './experiments'
 import { ModelsPage } from './models'
 import { SimPage } from './sim'
 import { TrainPage } from './train'
+import { useDemo } from './ui'
 import './style.css'
 
 const TABS = [
@@ -21,6 +22,7 @@ function parseHash() {
 }
 
 function App() {
+  const demo = useDemo()
   const [route, setRoute] = useState(parseHash)
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) || 'system')
 
@@ -51,6 +53,11 @@ function App() {
             </a>
           ))}
         </nav>
+        {demo && (
+          <span className="demo-badge" title="Simulation and small evaluations only; training and deleting models need a local install">
+            public demo
+          </span>
+        )}
         <button className="theme" onClick={() => setTheme(next[theme])} title="toggle theme">
           theme: {theme}
         </button>
