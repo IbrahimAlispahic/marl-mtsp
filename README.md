@@ -146,7 +146,25 @@ From the UI: **Training** page → fill/prefill the form → *Start*. Live chart
 
 `models/<name>/`: `model.pt` (state_dict), `meta.json`, `config.yaml`, `eval_report.json`, `eval_report.md`.
 
-RESULTS_PLACEHOLDER
+Each cell: success rate · median episode length (steps) · collisions per episode · optimality gap (total path vs
+the `classical` planner's executed path). 200 held-out layouts per configuration; training used N ≤ 6, M ≤ 25, so
+8×40 and 10×50 test generalisation.
+
+| policy | 1×5 | 2×8 | 4×20 | 6×25 | 8×40 | 10×50 |
+|---|---|---|---|---|---|---|
+| dqn_general (softmax T=0.3) | 100% · 168 · 0.00 · +18% | 100% · 115 · 0.00 · +43% | 100% · 100 · 0.12 · +58% | 100% · 79 · 0.38 · +74% | 100% · 73 · 0.93 · +69% | 100% · 68 · 2.18 · +77% |
+| dqn_general (argmax) | 100% · 140 · 0.00 · +5% | 100% · 97 · 0.06 · +27% | 100% · 89 · 0.63 · +45% | 100% · 70 · 0.79 · +61% | 100% · 68 · 1.51 · +60% | 100% · 63 · 2.54 · +68% |
+| reinforce_general (softmax T=1) | 100% · 149 · 0.00 · +11% | – | 100% · 100 · 1.43 · +64% | – | 100% · 82 · 7.79 · +92% | – |
+| reinforce_general (argmax) | 100% · 137 · 0.00 · +3% | – | 100% · 90 · 2.13 · +47% | – | 100% · 70 · 4.03 · +66% | – |
+| greedy | 100% · 137 · 0.00 · +3% | 100% · 98 · 0.36 · +26% | 100% · 89 · 1.50 · +45% | 100% · 70 · 1.64 · +61% | 100% · 69 · 3.61 · +61% | 100% · 64 · 3.69 · +72% |
+| classical | 100% · 134 · 0.00 · +0% | 100% · 98 · 0.00 · +0% | 100% · 91 · 0.00 · +0% | 100% · 73 · 0.03 · +0% | 100% · 72 · 0.04 · +0% | 100% · 67 · 0.05 · +0% |
+| random | 0% · 600 · 0.00 | 0% · 560 · 1.79 | 0% · 600 · 10.36 | 0% · 600 · 25.65 | 0% · 600 · 48.02 | 0% · 600 · 75.47 |
+
+`dqn_general` meets every quality bar: 100% success everywhere (incl. 8×40 and 10×50), median 100 vs greedy 89 on 4×20
+(bar: ≤ 1.5×), and fewer collisions than greedy in every multi-agent configuration. Softmax (T=0.3) trades 7–20% longer
+episodes for 1.2–5× fewer collisions than argmax. `dqn_fixed_4a20t` (fine-tuned on one seeded 4×20 layout) solves that
+layout in 77 steps with argmax (greedy 79, classical 83). Details and ablations: [REPORT.md](REPORT.md).
+
 
 ## Ablation presets
 

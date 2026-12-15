@@ -85,6 +85,8 @@ def _latest_step(run: str) -> int:
 def job_dict(j: Job) -> dict[str, Any]:
     cfg = json.loads(j.config_json)
     progress, eta = (1.0 if j.status == "finished" else 0.0), None
+    if j.status == "stopped" and j.kind == "train" and j.run:
+        progress = min(_latest_step(j.run) / max(1, int(cfg.get("total_env_steps", 1))), 1.0)
     if j.status == "running" and j.kind == "train" and j.run and j.started_at:
         elapsed = (datetime.now(UTC) - datetime.fromisoformat(j.started_at)).total_seconds()
         progress = _latest_step(j.run) / max(1, int(cfg.get("total_env_steps", 1)))
