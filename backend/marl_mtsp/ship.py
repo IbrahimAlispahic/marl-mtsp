@@ -123,7 +123,7 @@ def eval_fixed(episodes: int) -> None:
     ]
     rows = []
     for spec in specs:
-        stats = run_episodes(make_policy(spec, cfg.env, seed=0), lays, cfg.env, seed=0)
+        stats = run_episodes(make_policy(spec, cfg.env, seed=4_020), lays, cfg.env, seed=0)
         r = row_from_stats(spec_label(spec) + " [fixed layout]", 4, 20, stats, planned)
         rows.append(r)
     rows += evaluate(specs[:1] + specs[2:3] + [BASELINES[1]], [(4, 20)], episodes)

@@ -1,5 +1,5 @@
 {
-  "name": "abl_weight_decay_wd_full",
+  "name": "dqn_fixed_4a20t",
   "algo": "dqn",
   "obs_version": 1,
   "obs_dim": 87,
@@ -14,16 +14,16 @@
     "dueling": false
   },
   "train_config": {
-    "name": "abl_weight_decay_wd_full",
+    "name": "dqn_fixed_4a20t",
     "algo": "dqn",
     "seed": 0,
     "num_envs": 32,
-    "total_env_steps": 3000000,
+    "total_env_steps": 1000000,
     "wall_time_s": null,
     "torch_threads": 2,
-    "warm_start": null,
-    "eval_every": 150000,
-    "eval_episodes": 30,
+    "warm_start": "dqn_general",
+    "eval_every": 50000,
+    "eval_episodes": 20,
     "eval_configs": [
       [
         1,
@@ -36,7 +36,7 @@
     ],
     "eval_selection": "softmax",
     "eval_temperature": 0.3,
-    "log_every": 10000,
+    "log_every": 5000,
     "env": {
       "step_size": 0.01,
       "visit_radius": 0.05,
@@ -62,11 +62,11 @@
       "team_lambda": 0.0
     },
     "layout": {
-      "mode": "random",
-      "seed": 0
+      "mode": "seeded",
+      "seed": 42
     },
     "curriculum": {
-      "enabled": true,
+      "enabled": false,
       "n_agents": [
         1,
         6
@@ -93,15 +93,15 @@
     "dqn": {
       "buffer_size": 1000000,
       "batch_size": 256,
-      "lr": 0.001,
+      "lr": 0.0005,
       "lr_final": null,
       "weight_decay": 0.0001,
       "gamma": 0.95,
       "tau": 0.005,
       "target_update": "soft",
       "hard_update_every": 1000,
-      "eps_start": 1.0,
-      "eps_end": 0.05,
+      "eps_start": 0.2,
+      "eps_end": 0.02,
       "eps_fraction": 0.3,
       "learning_starts": 10000,
       "train_freq": 1,
@@ -122,13 +122,13 @@
     "n_agents": 4,
     "n_targets": 20
   },
-  "git_hash": "a969787",
-  "created_at": "2026-12-15T11:05:22+00:00",
-  "shipped": false,
-  "run": "abl_weight_decay_wd_full",
-  "env_steps": 3000063,
-  "episodes": 9488,
-  "wall_time_s": 124.0,
-  "best_val_score": 0.7816666666666667,
-  "best_at_env_steps": 1650026
+  "git_hash": "ed1b9bd",
+  "created_at": "2026-12-15T11:11:26+00:00",
+  "shipped": true,
+  "run": "dqn_fixed_4a20t",
+  "env_steps": 1000064,
+  "episodes": 2994,
+  "wall_time_s": 17.4,
+  "best_val_score": 0.86,
+  "best_at_env_steps": 50048
 }

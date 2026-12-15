@@ -126,6 +126,7 @@ def evaluate(
         cfg = policy_env_cfg(spec, env_cfg)
         pol = policies[idx] if policies else make_policy(spec, cfg, seed=seed)
         for n, m in grid:
+            pol.rng = np.random.default_rng(seed + 1000 * n + 100_000 * m)  # same numbers in every report
             stats = run_episodes(pol, eval_layouts(n, m, episodes, seed, cfg), cfg, seed=seed)
             rows.append(row_from_stats(spec_label(spec), n, m, stats, _planned(n, m, episodes, seed)))
     return rows
@@ -173,6 +174,6 @@ def write_report(
     d = model_dir(model)
     rep = report_dict(rows, episodes, seed, extra)
     (d / "eval_report.json").write_text(json.dumps(rep, indent=2, allow_nan=True))
-    md = f"# Evaluation report: {title or model}\n\n{episodes} held-out seeded layouts per config (seed base {seed}).\n\n"
+    md = f"# Evaluation report: {title or model}\n\n{episodes} episodes per config (layout seed base {seed}).\n\n"
     md += rows_to_markdown(rows) + ("\n" + notes if notes else "")
     (d / "eval_report.md").write_text(md)
