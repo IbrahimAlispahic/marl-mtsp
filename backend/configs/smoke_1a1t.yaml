@@ -1,0 +1,12 @@
+name: smoke_1a1t
+algo: dqn
+num_envs: 16
+total_env_steps: 40000
+n_agents: 1
+n_targets: 1
+curriculum: {enabled: false}
+eval_every: 10000
+eval_configs: [[1, 1]]
+eval_episodes: 50
+log_every: 2000
+dqn: {learning_starts: 2000, eps_fraction: 0.3, buffer_size: 100000, train_freq: 1}

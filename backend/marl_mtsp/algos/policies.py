@@ -31,8 +31,14 @@ class Policy:
         raise NotImplementedError
 
 
-def select_actions(scores: np.ndarray, selection: str, temperature: float, epsilon: float,
-                   rng: np.random.Generator, kind: str = "q") -> np.ndarray:
+def select_actions(
+    scores: np.ndarray,
+    selection: str,
+    temperature: float,
+    epsilon: float,
+    rng: np.random.Generator,
+    kind: str = "q",
+) -> np.ndarray:
     """scores (..., A) -> actions (...). For kind == 'probs' softmax samples from probs^(1/T)."""
     if selection == "argmax":
         return scores.argmax(-1)
@@ -51,7 +57,9 @@ def select_actions(scores: np.ndarray, selection: str, temperature: float, epsil
 
 
 class ModelPolicy(Policy):
-    def __init__(self, net: nn.Module, meta: dict[str, Any], spec: PolicySpec, seed: int | None = None) -> None:
+    def __init__(
+        self, net: nn.Module, meta: dict[str, Any], spec: PolicySpec, seed: int | None = None
+    ) -> None:
         super().__init__(seed)
         self.net, self.meta, self.spec = net, meta, spec
         self.name = spec.name
@@ -68,7 +76,9 @@ class ModelPolicy(Policy):
             # REINFORCE policies sample from pi at T=1 unless the user moved the slider
             acts = select_actions(out, sel, temp, self.spec.epsilon, self.rng, "probs")
         else:
-            acts = select_actions(out, self.spec.selection, self.spec.temperature, self.spec.epsilon, self.rng)
+            acts = select_actions(
+                out, self.spec.selection, self.spec.temperature, self.spec.epsilon, self.rng
+            )
         return acts, out
 
 
@@ -99,6 +109,7 @@ class GreedyPolicy(Policy):
 
 
 # ---------------- classical: k-means partition + NN + 2-opt tours ----------------
+
 
 def _path_len(pts: np.ndarray) -> float:
     return float(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()) if len(pts) > 1 else 0.0
@@ -198,5 +209,13 @@ def make_policy(spec: PolicySpec, env_cfg: EnvConfig | None = None, seed: int | 
     return ModelPolicy(net, meta, spec, seed)
 
 
-__all__ = ["BASELINES", "Policy", "make_policy", "classical_routes", "planned_length", "plan_routes",
-           "select_actions", "action_vectors"]
+__all__ = [
+    "BASELINES",
+    "Policy",
+    "make_policy",
+    "classical_routes",
+    "planned_length",
+    "plan_routes",
+    "select_actions",
+    "action_vectors",
+]

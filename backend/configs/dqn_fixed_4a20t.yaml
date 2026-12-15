@@ -1,0 +1,22 @@
+# Fine-tune dqn_general on one fixed (seeded) layout with 4 agents and 20 targets.
+name: dqn_fixed_4a20t
+algo: dqn
+seed: 0
+warm_start: dqn_general
+num_envs: 32
+total_env_steps: 1000000
+torch_threads: 2
+layout: {mode: seeded, seed: 42}
+n_agents: 4
+n_targets: 20
+curriculum: {enabled: false}
+eval_every: 50000
+eval_episodes: 20
+log_every: 5000
+dqn:
+  learning_starts: 10000
+  eps_start: 0.2
+  eps_end: 0.02
+  eps_fraction: 0.3
+  lr: 0.0005
+  train_freq: 1

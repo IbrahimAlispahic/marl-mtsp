@@ -1,0 +1,94 @@
+name: reinforce_general
+algo: reinforce
+seed: 0
+num_envs: 16
+total_env_steps: 10000000
+wall_time_s: null
+torch_threads: 2
+warm_start: null
+eval_every: 250000
+eval_episodes: 50
+eval_configs:
+- - 1
+  - 5
+- - 4
+  - 20
+- - 6
+  - 25
+eval_selection: softmax
+eval_temperature: 0.3
+log_every: 20000
+env:
+  step_size: 0.01
+  visit_radius: 0.05
+  collision_radius: 0.03
+  max_steps_base: 400
+  max_steps_per_target: 40
+  max_steps_cap: 3000
+  action_set: 9
+  k_targets: 8
+  k_agents: 4
+reward:
+  step: -0.05
+  visit: 20.0
+  progress_mode: sign
+  progress_closer: 0.2
+  progress_away: -0.5
+  progress_away_last: -5.0
+  potential_coef: 10.0
+  potential_gamma: 0.95
+  boundary: -1.0
+  collision: -1.0
+  team_lambda: 0.0
+layout:
+  mode: random
+  seed: 0
+curriculum:
+  enabled: true
+  n_agents:
+  - 1
+  - 6
+  n_targets:
+  - 1
+  - 25
+  start_n_agents_max: 2
+  start_n_targets_max: 5
+  agents_increment: 1
+  targets_increment: 5
+  success_threshold: 0.9
+  window: 200
+  min_episodes_per_level: 300
+net:
+  arch: mlp
+  hidden:
+  - 256
+  - 256
+dqn:
+  buffer_size: 1000000
+  batch_size: 256
+  lr: 0.001
+  lr_final: null
+  weight_decay: 0.0001
+  gamma: 0.95
+  tau: 0.005
+  target_update: soft
+  hard_update_every: 1000
+  eps_start: 1.0
+  eps_end: 0.05
+  eps_fraction: 0.3
+  learning_starts: 10000
+  train_freq: 4
+  gradient_steps: 1
+  double: true
+  dueling: false
+  prioritized: false
+  per_alpha: 0.6
+  per_beta: 0.4
+  grad_clip: 10.0
+reinforce:
+  lr: 0.002
+  gamma: 0.95
+  entropy_coef: 0.03
+  grad_clip: 10.0
+n_agents: 4
+n_targets: 20

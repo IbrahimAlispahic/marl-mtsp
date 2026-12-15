@@ -1,0 +1,20 @@
+# Shipped general model: one shared Q-net for any N (1-10) / M (1-50).
+name: dqn_general
+algo: dqn
+seed: 0
+num_envs: 32
+total_env_steps: 10000000
+torch_threads: 2
+eval_every: 250000
+eval_episodes: 50
+eval_configs: [[1, 5], [4, 20], [6, 25]]
+log_every: 10000
+curriculum:
+  enabled: true
+  n_agents: [1, 6]
+  n_targets: [1, 25]
+  start_n_agents_max: 2
+  start_n_targets_max: 5
+dqn:
+  train_freq: 1
+  gradient_steps: 1

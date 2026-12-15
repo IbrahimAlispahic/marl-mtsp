@@ -46,7 +46,9 @@ class MLPNet(nn.Module):
 class AttnNet(nn.Module):
     """Set encoder: shared slot MLP for target/agent slots, single-head attention with own state as query."""
 
-    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int], k_t: int, k_a: int, dueling: bool) -> None:
+    def __init__(
+        self, obs_dim: int, n_actions: int, hidden: list[int], k_t: int, k_a: int, dueling: bool
+    ) -> None:
         super().__init__()
         self.k_t, self.k_a, d = k_t, k_a, 64
         self.own_dim = obs_dim - 6 * (k_t + k_a)
@@ -76,7 +78,9 @@ class AttnNet(nn.Module):
         return out.reshape(*lead, -1)
 
 
-def build_net(net_cfg: NetConfig, obs_dim: int, n_actions: int, dueling: bool, env_cfg: EnvConfig) -> nn.Module:
+def build_net(
+    net_cfg: NetConfig, obs_dim: int, n_actions: int, dueling: bool, env_cfg: EnvConfig
+) -> nn.Module:
     if net_cfg.arch == "attention":
         return AttnNet(obs_dim, n_actions, net_cfg.hidden, env_cfg.k_targets, env_cfg.k_agents, dueling)
     return MLPNet(obs_dim, n_actions, net_cfg.hidden, dueling)

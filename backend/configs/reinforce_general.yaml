@@ -1,0 +1,14 @@
+# REINFORCE baseline on the same curriculum and observation as dqn_general.
+# lr/entropy chosen from a 3-way probe (lr 5e-4/1e-3 with entropy 0.01/0.02 collapsed to a deterministic policy).
+name: reinforce_general
+algo: reinforce
+seed: 0
+num_envs: 16
+total_env_steps: 10000000
+torch_threads: 2
+eval_every: 250000
+eval_episodes: 50
+eval_configs: [[1, 5], [4, 20], [6, 25]]
+log_every: 20000
+curriculum: {enabled: true, n_agents: [1, 6], n_targets: [1, 25]}
+reinforce: {lr: 0.002, gamma: 0.95, entropy_coef: 0.03}

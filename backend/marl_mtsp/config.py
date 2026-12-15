@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -9,8 +10,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODELS_DIR = REPO_ROOT / "models"
-RUNS_DIR = REPO_ROOT / "runs"
+MODELS_DIR = Path(os.environ.get("MARL_MTSP_MODELS_DIR", REPO_ROOT / "models"))
+RUNS_DIR = Path(os.environ.get("MARL_MTSP_RUNS_DIR", REPO_ROOT / "runs"))
 CONFIGS_DIR = REPO_ROOT / "backend" / "configs"
 DATA_DIR = REPO_ROOT / "data"
 

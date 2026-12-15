@@ -83,8 +83,9 @@ def log_metrics(run: str, step: int, values: dict[str, float]) -> None:
         s.commit()
 
 
-def get_metrics(run: str, keys: list[str] | None = None, since_step: int = -1,
-                since_id: int = 0) -> dict[str, list[list[float]]]:
+def get_metrics(
+    run: str, keys: list[str] | None = None, since_step: int = -1, since_id: int = 0
+) -> dict[str, list[list[float]]]:
     with Session(engine()) as s:
         q = select(Metric).where(Metric.run == run, Metric.step > since_step, Metric.id > since_id)  # type: ignore[operator]
         if keys:
@@ -105,7 +106,7 @@ def max_metric_id(run: str) -> int:
 def list_runs() -> list[dict[str, Any]]:
     with Session(engine()) as s:
         out = []
-        for r in s.exec(select(Run).order_by(Run.created_at)):  # type: ignore[arg-type]
+        for r in s.exec(select(Run).order_by(Run.created_at)):
             d = r.model_dump()
             d["config"] = json.loads(d.pop("config_json") or "{}")
             out.append(d)
@@ -149,8 +150,13 @@ def import_summaries() -> int:
         data = json.loads(p.read_text())
         if data["run"] in known:
             continue
-        upsert_run(data["run"], algo=data.get("algo", ""), config=data.get("config", {}), status="finished",
-                   shipped=bool(data.get("shipped", False)))
+        upsert_run(
+            data["run"],
+            algo=data.get("algo", ""),
+            config=data.get("config", {}),
+            status="finished",
+            shipped=bool(data.get("shipped", False)),
+        )
         with Session(engine()) as s:
             for k, pts in data["metrics"].items():
                 for step, v in pts:

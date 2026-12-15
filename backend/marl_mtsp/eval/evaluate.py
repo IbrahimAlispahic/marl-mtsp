@@ -32,7 +32,9 @@ class EvalRow:
     lengths: list[int] = field(default_factory=list)
 
 
-def eval_layouts(n: int, m: int, episodes: int, seed: int = EVAL_SEED, env_cfg: EnvConfig | None = None) -> list[Layout]:
+def eval_layouts(
+    n: int, m: int, episodes: int, seed: int = EVAL_SEED, env_cfg: EnvConfig | None = None
+) -> list[Layout]:
     cfg = env_cfg or EnvConfig()
     return [seeded_layout(seed + 1000 * n + 100_000 * m + k, n, m, cfg) for k in range(episodes)]
 
@@ -47,8 +49,14 @@ def _planned(n: int, m: int, episodes: int, seed: int) -> tuple[float, ...]:
     return tuple(s.path_length for s in stats)
 
 
-def run_episodes(policy: Policy, layouts: list[Layout], env_cfg: EnvConfig, reward_cfg: RewardConfig | None = None,
-                 batch: int = 100, seed: int = 0) -> list[EpisodeStats]:
+def run_episodes(
+    policy: Policy,
+    layouts: list[Layout],
+    env_cfg: EnvConfig,
+    reward_cfg: RewardConfig | None = None,
+    batch: int = 100,
+    seed: int = 0,
+) -> list[EpisodeStats]:
     out: list[EpisodeStats] = []
     for s in range(0, len(layouts), batch):
         chunk = layouts[s : s + batch]
@@ -75,7 +83,9 @@ def policy_env_cfg(spec: PolicySpec, default: EnvConfig | None) -> EnvConfig:
     return default or EnvConfig()
 
 
-def row_from_stats(label: str, n: int, m: int, stats: list[EpisodeStats], planned: tuple[float, ...]) -> EvalRow:
+def row_from_stats(
+    label: str, n: int, m: int, stats: list[EpisodeStats], planned: tuple[float, ...]
+) -> EvalRow:
     lengths = [s.length for s in stats]
     gaps = [s.path_length / p - 1 if p > 0 else 0.0 for s, p in zip(stats, planned, strict=True) if s.success]
     return EvalRow(
@@ -103,8 +113,14 @@ def spec_label(spec: PolicySpec) -> str:
     return f"{spec.name} ({sel})"
 
 
-def evaluate(specs: list[PolicySpec], grid: list[tuple[int, int]], episodes: int = 200, seed: int = EVAL_SEED,
-             env_cfg: EnvConfig | None = None, policies: list[Policy] | None = None) -> list[EvalRow]:
+def evaluate(
+    specs: list[PolicySpec],
+    grid: list[tuple[int, int]],
+    episodes: int = 200,
+    seed: int = EVAL_SEED,
+    env_cfg: EnvConfig | None = None,
+    policies: list[Policy] | None = None,
+) -> list[EvalRow]:
     rows: list[EvalRow] = []
     for idx, spec in enumerate(specs):
         cfg = policy_env_cfg(spec, env_cfg)
@@ -116,8 +132,10 @@ def evaluate(specs: list[PolicySpec], grid: list[tuple[int, int]], episodes: int
 
 
 def rows_to_markdown(rows: list[EvalRow]) -> str:
-    head = ("| policy | N | M | success | median len | mean len | path len | opt. gap | collisions | reward |\n"
-            "|---|---|---|---|---|---|---|---|---|---|\n")
+    head = (
+        "| policy | N | M | success | median len | mean len | path len | opt. gap | collisions | reward |\n"
+        "|---|---|---|---|---|---|---|---|---|---|\n"
+    )
     body = "".join(
         f"| {r.policy} | {r.n_agents} | {r.n_targets} | {r.success_rate:.1%} | {r.median_length:.0f} | "
         f"{r.mean_length:.1f} | {r.mean_path_length:.2f} | {r.optimality_gap:+.1%} | {r.collisions_mean:.2f} | "
@@ -127,15 +145,29 @@ def rows_to_markdown(rows: list[EvalRow]) -> str:
     return head + body
 
 
-def report_dict(rows: list[EvalRow], episodes: int, seed: int, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+def report_dict(
+    rows: list[EvalRow], episodes: int, seed: int, extra: dict[str, Any] | None = None
+) -> dict[str, Any]:
     from marl_mtsp.registry.models import now_iso
 
-    return {"created_at": now_iso(), "episodes": episodes, "seed": seed, "rows": [asdict(r) for r in rows],
-            **(extra or {})}
+    return {
+        "created_at": now_iso(),
+        "episodes": episodes,
+        "seed": seed,
+        "rows": [asdict(r) for r in rows],
+        **(extra or {}),
+    }
 
 
-def write_report(model: str, rows: list[EvalRow], episodes: int, seed: int, title: str = "",
-                 notes: str = "", extra: dict[str, Any] | None = None) -> None:
+def write_report(
+    model: str,
+    rows: list[EvalRow],
+    episodes: int,
+    seed: int,
+    title: str = "",
+    notes: str = "",
+    extra: dict[str, Any] | None = None,
+) -> None:
     from marl_mtsp.registry.models import model_dir
 
     d = model_dir(model)

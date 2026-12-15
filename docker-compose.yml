@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MARL_MTSP_MAX_JOBS: "2"
+    volumes:
+      - app-data:/app/data
+volumes:
+  app-data:

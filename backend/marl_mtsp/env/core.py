@@ -51,24 +51,26 @@ class Layout:
         return {"agents": self.agents.tolist(), "targets": self.targets.tolist()}
 
 
-def _sample_points(rng: np.random.Generator, k: int, min_d: float, lo: float = 0.1, hi: float = 0.9) -> np.ndarray:
+def _sample_points(
+    rng: np.random.Generator, k: int, min_d: float, lo: float = 0.1, hi: float = 0.9
+) -> np.ndarray:
     # ponytail: sequential rejection sampling; relaxes min_d by 10% if it jams (only near 50 targets)
     pts = np.empty((k, 2), dtype=np.float64)
     n = 0
     fails = 0
     while n < k:
         cand = rng.uniform(lo, hi, size=(64, 2))
+        before = n
         for c in cand:
             if n == 0 or np.min(np.sum((pts[:n] - c) ** 2, axis=1)) >= min_d * min_d:
                 pts[n] = c
                 n += 1
                 if n == k:
                     break
-        else:
-            fails += 1
-            if fails > 50:
-                min_d *= 0.9
-                fails = 0
+        fails = 0 if n > before else fails + 1
+        if fails > 50:  # 3200 rejected candidates in a row: jammed
+            min_d *= 0.9
+            fails = 0
     return pts
 
 
@@ -192,14 +194,18 @@ class VecMtspEnv:
         self.collisions[i] = 0
 
     # ---------------- dynamics ----------------
-    def _target_dists(self) -> np.ndarray:
-        """(B, N, M) agent-target distance, inf where agent invalid or target visited/padding."""
-        d = np.linalg.norm(self.pos[:, :, None, :] - self.tpos[:, None, :, :], axis=-1)
+    def _raw_target_dists(self) -> np.ndarray:
+        return np.linalg.norm(self.pos[:, :, None, :] - self.tpos[:, None, :, :], axis=-1)
+
+    def _target_dists(self, d: np.ndarray | None = None) -> np.ndarray:
+        """(B, N, M) agent-target distance, inf where agent invalid or target visited/padding.
+        `d`: precomputed `_raw_target_dists()` for the current positions."""
+        d = self._raw_target_dists() if d is None else d
         ok = self.agent_mask[:, :, None] & ~self.visited[:, None, :]
         return np.where(ok, d, np.inf)
 
-    def _assign(self) -> None:
-        D = self._target_dists()
+    def _assign(self, D: np.ndarray | None = None) -> None:
+        D = self._target_dists() if D is None else D
         B, N, M = D.shape
         assigned = -np.ones((B, N), np.int64)
         W = D.copy()
@@ -246,7 +252,8 @@ class VecMtspEnv:
         d_new = self._assigned_dist()
 
         # 1. visits: closest agent within radius gets each unvisited target
-        D = self._target_dists()
+        raw_d = self._raw_target_dists()  # positions are fixed from here on: compute once per step
+        D = self._target_dists(raw_d)
         D = np.where(self.active[:, None, None], D, np.inf)
         if self.m_max:
             closest = np.argmin(D, axis=1)  # (B, M)
@@ -254,7 +261,9 @@ class VecMtspEnv:
         else:
             closest = np.zeros((self.B, 0), np.int64)
             newly = np.zeros((self.B, 0), bool)
-        visits = ((closest[:, None, :] == np.arange(self.n_max)[None, :, None]) & newly[:, None, :]).sum(axis=2)
+        visits = ((closest[:, None, :] == np.arange(self.n_max)[None, :, None]) & newly[:, None, :]).sum(
+            axis=2
+        )
         self.visited |= newly
 
         # 3. collisions (pairs closer than collision_radius)
@@ -271,7 +280,9 @@ class VecMtspEnv:
         shaped = live & has_target
         if rc.progress_mode == "sign":
             away = np.where(remaining_before[:, None] == 1, rc.progress_away_last, rc.progress_away)
-            prog = np.where(d_new < d_old - 1e-9, rc.progress_closer, np.where(d_new > d_old + 1e-9, away, 0.0))
+            prog = np.where(
+                d_new < d_old - 1e-9, rc.progress_closer, np.where(d_new > d_old + 1e-9, away, 0.0)
+            )
             r += np.where(shaped, prog, 0.0).astype(np.float32)
         elif rc.progress_mode == "potential":
             prog = rc.potential_coef * (d_old - rc.potential_gamma * d_new)
@@ -285,11 +296,12 @@ class VecMtspEnv:
         self.cum_reward += r
 
         # 2. assignment for next step, time, termination
-        self._assign()
+        D = self._target_dists(raw_d)
+        self._assign(D)
         self.t += self.active
         terminated = self.active & self.visited.all(axis=1)
         truncated = self.active & ~terminated & (self.t >= self.max_steps)
-        self.obs = self._observe()
+        self.obs = self._observe(D)
 
         info = StepInfo(collisions_step=coll_pairs, visits=visits)
         done = terminated | truncated
@@ -321,7 +333,7 @@ class VecMtspEnv:
         )
 
     # ---------------- observation (CONTRACTS.md §2.4) ----------------
-    def _observe(self) -> np.ndarray:
+    def _observe(self, D: np.ndarray | None = None) -> np.ndarray:
         cfg = self.cfg
         B, N, M = self.B, self.n_max, self.m_max
         Kt, Ka = cfg.k_targets, cfg.k_agents
@@ -339,7 +351,7 @@ class VecMtspEnv:
         parts += [arel, np.linalg.norm(arel, axis=-1, keepdims=True)]
 
         # K nearest unvisited targets
-        D = self._target_dists()
+        D = self._target_dists() if D is None else D
         if M < Kt:
             D = np.concatenate([D, np.full((B, N, Kt - M), np.inf)], axis=2)
         tpos = np.concatenate([self.tpos, np.zeros((B, max(Kt - M, 0), 2), np.float32)], axis=1)
@@ -355,7 +367,13 @@ class VecMtspEnv:
         cnt_k = np.take_along_axis(cnt[:, None, :].repeat(N, axis=1), order, axis=2)
         is_other = ((cnt_k - is_me) > 0) & valid
         tfeat = np.concatenate(
-            [rel, np.where(valid, d, 0.0)[..., None], is_me[..., None], is_other[..., None], valid[..., None]],
+            [
+                rel,
+                np.where(valid, d, 0.0)[..., None],
+                is_me[..., None],
+                is_other[..., None],
+                valid[..., None],
+            ],
             axis=-1,
         )
         parts.append(tfeat.reshape(B, N, Kt * 6))
@@ -411,7 +429,12 @@ class VecMtspEnv:
 class MtspEnv:
     """Single env; N and M are chosen at each reset."""
 
-    def __init__(self, env_cfg: EnvConfig | None = None, reward_cfg: RewardConfig | None = None, seed: int | None = None):
+    def __init__(
+        self,
+        env_cfg: EnvConfig | None = None,
+        reward_cfg: RewardConfig | None = None,
+        seed: int | None = None,
+    ):
         self.cfg = env_cfg or EnvConfig()
         self.rcfg = reward_cfg or RewardConfig()
         self.rng = np.random.default_rng(seed)

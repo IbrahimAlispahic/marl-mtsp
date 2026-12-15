@@ -1,0 +1,13 @@
+# Base config for the ablation presets (arms override single fields; quick variant = 300k steps).
+name: ablation
+algo: dqn
+seed: 0
+num_envs: 32
+total_env_steps: 3000000
+torch_threads: 2
+eval_every: 150000
+eval_episodes: 30
+eval_configs: [[1, 5], [4, 20]]
+log_every: 10000
+curriculum: {enabled: true, n_agents: [1, 6], n_targets: [1, 25]}
+dqn: {train_freq: 1}

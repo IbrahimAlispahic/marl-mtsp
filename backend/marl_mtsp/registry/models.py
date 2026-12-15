@@ -49,7 +49,11 @@ def build_meta(cfg: TrainConfig, **extra: Any) -> dict[str, Any]:
         "obs_dim": obs_dim(cfg.env.k_targets, cfg.env.k_agents),
         "n_actions": cfg.env.action_set,
         "action_set": cfg.env.action_set,
-        "net": {"arch": cfg.net.arch, "hidden": cfg.net.hidden, "dueling": cfg.dqn.dueling and cfg.algo == "dqn"},
+        "net": {
+            "arch": cfg.net.arch,
+            "hidden": cfg.net.hidden,
+            "dueling": cfg.dqn.dueling and cfg.algo == "dqn",
+        },
         "train_config": cfg.model_dump(mode="json"),
         "git_hash": git_hash(),
         "created_at": now_iso(),
@@ -59,8 +63,13 @@ def build_meta(cfg: TrainConfig, **extra: Any) -> dict[str, Any]:
     return meta
 
 
-def save_model(name: str, net: nn.Module, meta: dict[str, Any], cfg: TrainConfig | None = None,
-               filename: str = "model.pt") -> Path:
+def save_model(
+    name: str,
+    net: nn.Module,
+    meta: dict[str, Any],
+    cfg: TrainConfig | None = None,
+    filename: str = "model.pt",
+) -> Path:
     d = model_dir(name)
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / (filename + ".tmp")
@@ -80,8 +89,13 @@ def read_meta(name: str) -> dict[str, Any]:
 def net_from_meta(meta: dict[str, Any]) -> nn.Module:
     env_cfg = EnvConfig.model_validate(meta["train_config"]["env"])
     n = meta["net"]
-    return build_net(NetConfig(arch=n["arch"], hidden=n["hidden"]), meta["obs_dim"], meta["n_actions"],
-                     bool(n.get("dueling")), env_cfg)
+    return build_net(
+        NetConfig(arch=n["arch"], hidden=n["hidden"]),
+        meta["obs_dim"],
+        meta["n_actions"],
+        bool(n.get("dueling")),
+        env_cfg,
+    )
 
 
 def load_net(name: str, filename: str = "model.pt") -> tuple[nn.Module, dict[str, Any]]:
@@ -93,7 +107,7 @@ def load_net(name: str, filename: str = "model.pt") -> tuple[nn.Module, dict[str
 
 
 def list_models() -> list[dict[str, Any]]:
-    out = []
+    out: list[dict[str, Any]] = []
     if not models_dir().exists():
         return out
     for d in sorted(models_dir().iterdir()):
