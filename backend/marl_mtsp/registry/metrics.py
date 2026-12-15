@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from marl_mtsp import config as C
@@ -50,7 +51,12 @@ def _engine(path: str) -> Engine:
         cur.execute("PRAGMA synchronous=NORMAL")
         cur.close()
 
-    SQLModel.metadata.create_all(eng)
+    try:
+        SQLModel.metadata.create_all(eng)
+    except OperationalError as e:  # another process created the tables between check and CREATE
+        if "already exists" not in str(e):
+            raise
+        SQLModel.metadata.create_all(eng)
     return eng
 
 

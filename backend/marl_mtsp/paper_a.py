@@ -25,7 +25,7 @@ os.environ.setdefault("MARL_MTSP_DB", str(WORK / "metrics.sqlite"))
 import argparse  # noqa: E402
 import json  # noqa: E402
 import time  # noqa: E402
-from concurrent.futures import ProcessPoolExecutor  # noqa: E402
+from concurrent.futures import ProcessPoolExecutor, as_completed  # noqa: E402
 from dataclasses import asdict  # noqa: E402
 from multiprocessing import get_context  # noqa: E402
 from typing import Any  # noqa: E402
@@ -136,8 +136,16 @@ def _eval(name: str) -> None:
 
 
 def _pool(fn: Any, items: list[Any], workers: int) -> None:
+    """Run fn over items; a failed item is logged and skipped (rerun the stage to retry it)."""
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
-        list(ex.map(fn, items))
+        futs = {ex.submit(fn, it): it for it in items}
+        for f in as_completed(futs):
+            if f.exception() is not None:
+                it = futs[f]
+                print(
+                    f"[paper_a] FAILED {it.get('name', it) if isinstance(it, dict) else it}: {f.exception()!r}",
+                    flush=True,
+                )
 
 
 def stage_train(arms: list[str], seeds: int, workers: int) -> None:
