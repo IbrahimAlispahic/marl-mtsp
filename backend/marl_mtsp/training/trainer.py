@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections import defaultdict
 from collections.abc import Callable
@@ -279,6 +280,16 @@ def _train_reinforce(ctx: Ctx, net: nn.Module) -> None:
 def run_training(
     cfg: TrainConfig, run_name: str | None = None, should_stop: Callable[[], bool] | None = None
 ) -> dict[str, Any]:
+    meta_path = model_dir(cfg.name) / "meta.json"
+    if (
+        meta_path.exists()
+        and json.loads(meta_path.read_text()).get("shipped")
+        and os.environ.get("MARL_MTSP_OVERWRITE_SHIPPED") != "1"
+    ):
+        raise ValueError(
+            f"models/{cfg.name} is a shipped model; pick another name (--set name=...) "
+            "or set MARL_MTSP_OVERWRITE_SHIPPED=1 (done by `make train-default`)"
+        )
     torch.set_num_threads(max(1, cfg.torch_threads))
     torch.manual_seed(cfg.seed)
     run = run_name or f"{cfg.name}_{datetime.now():%Y%m%d_%H%M%S}"

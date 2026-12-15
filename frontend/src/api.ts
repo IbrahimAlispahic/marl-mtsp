@@ -72,7 +72,9 @@ export type SimServerMsg =
       policies: PolicySpec[]
       frames: Frame[]
     }
-  | { type: 'frame'; frames: Frame[] }
+  // frames = latest [main, compare?] (render these); batch = every env step since the previous message,
+  // oldest first, each entry shaped like `frames` (batch[-1] == frames). run_to_end streams ≤200-step batches.
+  | { type: 'frame'; frames: Frame[]; batch?: Frame[][] }
   | { type: 'done'; frames: Frame[]; summaries: Summary[] }
   | { type: 'error'; message: string }
 

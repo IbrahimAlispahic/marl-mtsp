@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Frame, LayoutJson, ModelMeta, PolicySpec, Selection, SimConfig, SimServerMsg, Summary, XY } from './api'
 import { BASELINE_FALLBACK, api, spec, wsUrl } from './api'
 import { type Scene, drawScene } from './draw'
-import { AGENT_COLORS, clamp01, fmt, nearest, toWorld, type View } from './lib'
+import { AGENT_COLORS, appendFrames, clamp01, fmt, nearest, toWorld, type View } from './lib'
 import { download } from './ui'
 
 const VISIT_R = 0.05
 const COLLISION_R = 0.03
 
 type Show = Scene['show']
+type Sel = Pick<PolicySpec, 'selection' | 'temperature' | 'epsilon'>
 type Drag = { kind: 'agents' | 'targets'; i: number; moved: boolean } | null
 
 const keyToSpec = (key: string, s: Pick<PolicySpec, 'selection' | 'temperature' | 'epsilon'>): PolicySpec => {
@@ -26,9 +27,8 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
   const [seed, setSeed] = useState(0)
   const [manual, setManual] = useState<LayoutJson>({ agents: [], targets: [] })
   const [policyKey, setPolicyKey] = useState('')
-  const [selection, setSelection] = useState<Selection>('softmax')
-  const [temperature, setTemperature] = useState(0.3)
-  const [epsilon, setEpsilon] = useState(0.05)
+  const [sel, setSel] = useState<Sel>({ selection: 'softmax', temperature: 0.3, epsilon: 0.05 })
+  const [cmpSel, setCmpSel] = useState<Sel>(sel) // compare side has its own selection (e.g. softmax vs argmax)
   const [compare, setCompare] = useState(false)
   const [compareKey, setCompareKey] = useState('baseline:greedy')
   const [speed, setSpeed] = useState(30)
@@ -74,7 +74,6 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
 
   // ---- config ----
   const buildConfig = (layoutOverride?: LayoutJson): SimConfig => {
-    const sel = { selection, temperature, epsilon }
     const lay = layoutOverride ?? manual
     const manualMode = mode === 'manual' && lay.agents.length > 0
     return {
@@ -84,7 +83,7 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
       ...(mode === 'seeded' ? { seed } : {}),
       ...(manualMode ? { layout: lay } : {}),
       policy: keyToSpec(policyKey, sel),
-      compare_policy: compare ? keyToSpec(compareKey, sel) : null,
+      compare_policy: compare ? keyToSpec(compareKey, cmpSel) : null,
       speed,
       selected_agent: selected,
     }
@@ -150,10 +149,9 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
           setPlaying(false)
           setManual((cur) => (cur.agents.length && appliedConfig.current?.layout_mode === 'manual' ? cur : msg.layout))
         } else {
-          msg.frames.forEach((f, i) => {
-            const h = (history.current[i] ??= [])
-            if (!h.length || h[h.length - 1].step < f.step) h.push(f)
-          })
+          // every step goes to trail + export buffer; repeated steps (a finished side in compare mode) are skipped
+          for (const entry of (msg.type === 'frame' && msg.batch) || []) appendFrames(history.current, entry)
+          appendFrames(history.current, msg.frames)
           if (msg.type === 'done') {
             setSummaries(msg.summaries)
             setPlaying(false)
@@ -179,12 +177,28 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
   }, [connected, policyKey, compare, compareKey])
 
   // live settings
-  useEffect(() => send({ type: 'set', speed }), [speed])
+  // live settings; also merged into appliedConfig so the JSON export reflects what is actually running
+  const patchApplied = (p: Partial<SimConfig>) => {
+    if (appliedConfig.current) appliedConfig.current = { ...appliedConfig.current, ...p }
+  }
   useEffect(() => {
-    send({ type: 'set', selection, temperature, epsilon })
-    if (compare) send({ type: 'set', selection, temperature, epsilon, index: 1 }) // backend extension: compare policy
-  }, [selection, temperature, epsilon, compare])
-  useEffect(() => send({ type: 'set', selected_agent: selected }), [selected])
+    send({ type: 'set', speed })
+    patchApplied({ speed })
+  }, [speed])
+  useEffect(() => {
+    send({ type: 'set', ...sel, index: 0 })
+    if (appliedConfig.current) patchApplied({ policy: { ...appliedConfig.current.policy, ...sel } })
+  }, [sel])
+  useEffect(() => {
+    if (!compare) return
+    send({ type: 'set', ...cmpSel, index: 1 }) // backend SetMsg.index: 1 = compare policy
+    const cp = appliedConfig.current?.compare_policy
+    if (cp) patchApplied({ compare_policy: { ...cp, ...cmpSel } })
+  }, [cmpSel, compare])
+  useEffect(() => {
+    send({ type: 'set', selected_agent: selected })
+    patchApplied({ selected_agent: selected })
+  }, [selected])
 
   // draw canvases whenever state changes
   const drawAll = useCallback(() => {
@@ -297,7 +311,7 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
   // ---- exports ----
   const exportJson = () => {
     const traj = {
-      config: appliedConfig.current,
+      config: appliedConfig.current, // includes live `set` changes
       layout: init?.layout,
       reference_routes: init?.reference_routes,
       frames: history.current[0],
@@ -350,15 +364,23 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
     <div className="sim-layout">
       <aside className="panel controls">
         <h3>Scenario</h3>
-        <label>
-          agents <b>{mode === 'manual' ? manual.agents.length : n}</b>
-          <input data-testid="agents-slider" type="range" min={1} max={10} value={n} disabled={mode === 'manual'} onChange={(e) => setN(Number(e.target.value))} />
-        </label>
-        <label>
-          targets <b>{mode === 'manual' ? manual.targets.length : m}</b>
-          <input data-testid="targets-slider" type="range" min={1} max={50} value={m} disabled={mode === 'manual'} onChange={(e) => setM(Number(e.target.value))} />
-        </label>
-        <p className="hint">N / M / layout apply on reset.</p>
+        {mode === 'manual' ? (
+          <p className="hint">
+            {manual.agents.length} agents · {manual.targets.length} targets — edit the layout on the canvas.
+          </p>
+        ) : (
+          <>
+            <label>
+              agents <b>{n}</b>
+              <input data-testid="agents-slider" aria-label="number of agents" type="range" min={1} max={10} value={n} onChange={(e) => setN(Number(e.target.value))} />
+            </label>
+            <label>
+              targets <b>{m}</b>
+              <input data-testid="targets-slider" aria-label="number of targets" type="range" min={1} max={50} value={m} onChange={(e) => setM(Number(e.target.value))} />
+            </label>
+            <p className="hint">N / M / layout apply on reset.</p>
+          </>
+        )}
         <div className="seg">
           {(['random', 'seeded', 'manual'] as const).map((mo) => (
             <button key={mo} className={mode === mo ? 'on' : ''} onClick={() => changeMode(mo)} data-testid={`layout-${mo}`}>
@@ -368,49 +390,45 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
         </div>
         {mode === 'seeded' && (
           <label>
-            seed <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+            seed <input type="number" aria-label="layout seed" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
           </label>
         )}
 
         <h3>Policy</h3>
-        <select data-testid="policy-select" value={policyKey} onChange={(e) => setPolicyKey(e.target.value)}>
+        <select data-testid="policy-select" aria-label="policy" value={policyKey} onChange={(e) => setPolicyKey(e.target.value)}>
           {policyOptions}
         </select>
         <p className="hint">
           {meta ? `${meta.algo} · action set ${meta.action_set} · ${meta.net?.arch ?? ''}` : 'baseline'}
           {init?.action_names ? ` · actions: ${init.action_names.join(', ')}` : ''}
         </p>
-        <div className="seg">
-          {(['softmax', 'argmax', 'epsilon'] as const).map((s) => (
-            <button key={s} className={selection === s ? 'on' : ''} onClick={() => setSelection(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-        {selection === 'softmax' && (
-          <label>
-            temperature <b>{temperature.toFixed(2)}</b>
-            <input type="range" min={0.01} max={2} step={0.01} value={temperature} onChange={(e) => setTemperature(Number(e.target.value))} />
-          </label>
-        )}
-        {selection === 'epsilon' && (
-          <label>
-            ε <input type="number" min={0} max={1} step={0.01} value={epsilon} onChange={(e) => setEpsilon(Number(e.target.value))} />
-          </label>
-        )}
+        <SelectionControls value={sel} onChange={setSel} name="policy" />
         <label className="check">
-          <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> compare with
+          <input
+            type="checkbox"
+            aria-label="compare with a second policy"
+            data-testid="compare-toggle"
+            checked={compare}
+            onChange={(e) => {
+              if (e.target.checked) setCmpSel(sel) // compare side starts with the main selection
+              setCompare(e.target.checked)
+            }}
+          />{' '}
+          compare with
         </label>
         {compare && (
-          <select data-testid="compare-select" value={compareKey} onChange={(e) => setCompareKey(e.target.value)}>
-            {policyOptions}
-          </select>
+          <>
+            <select data-testid="compare-select" aria-label="compare policy" value={compareKey} onChange={(e) => setCompareKey(e.target.value)}>
+              {policyOptions}
+            </select>
+            <SelectionControls value={cmpSel} onChange={setCmpSel} name="compare policy" testid="cmp" />
+          </>
         )}
 
         <h3>Playback</h3>
         <label>
           speed <b>{speed}</b> steps/s
-          <input type="range" min={1} max={300} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
+          <input type="range" aria-label="speed in steps per second" min={1} max={300} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
         </label>
         <div className="btns">
           <button data-testid="btn-play" className="primary" disabled={!connected} onClick={() => control(playing ? 'pause' : 'play')}>
@@ -440,7 +458,7 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
           ] as const
         ).map(([k, label]) => (
           <label className="check" key={k}>
-            <input type="checkbox" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} /> {label}
+            <input type="checkbox" aria-label={`show ${label}`} checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} /> {label}
           </label>
         ))}
 
@@ -480,7 +498,7 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
         {(frames.length ? frames : [null]).map((f, i) => (
           <Stats key={i} f={f} title={compare ? (init?.policies[i]?.name ?? `policy ${i}`) : ''} idx={i} selected={selected} onSelect={setSelected} summary={summaries?.[i]} />
         ))}
-        <Scores f={frames[0]} names={init?.action_names ?? []} selected={Math.min(selected, nAgentsNow - 1)} />
+        <Scores f={frames[0]} names={init?.action_names ?? []} selected={Math.min(selected, nAgentsNow - 1)} isModel={init?.policies[0]?.kind === 'model'} />
       </aside>
     </div>
   )
@@ -541,9 +559,34 @@ function Stats({ f, title, idx, selected, onSelect, summary }: { f: Frame | null
   )
 }
 
-function Scores({ f, names, selected }: { f?: Frame; names: string[]; selected: number }) {
+function SelectionControls({ value, onChange, name, testid = 'sel' }: { value: Sel; onChange: (v: Sel) => void; name: string; testid?: string }) {
+  return (
+    <>
+      <div className="seg" role="group" aria-label={`${name} action selection`}>
+        {(['softmax', 'argmax', 'epsilon'] as const).map((s) => (
+          <button key={s} className={value.selection === s ? 'on' : ''} aria-pressed={value.selection === s} onClick={() => onChange({ ...value, selection: s as Selection })} data-testid={`${testid}-${s}`}>
+            {s}
+          </button>
+        ))}
+      </div>
+      {value.selection === 'softmax' && (
+        <label>
+          temperature <b>{value.temperature.toFixed(2)}</b>
+          <input type="range" aria-label={`${name} softmax temperature`} min={0.01} max={2} step={0.01} value={value.temperature} onChange={(e) => onChange({ ...value, temperature: Number(e.target.value) })} />
+        </label>
+      )}
+      {value.selection === 'epsilon' && (
+        <label>
+          ε <input type="number" aria-label={`${name} epsilon`} min={0} max={1} step={0.01} value={value.epsilon} onChange={(e) => onChange({ ...value, epsilon: Number(e.target.value) })} />
+        </label>
+      )}
+    </>
+  )
+}
+
+function Scores({ f, names, selected, isModel }: { f?: Frame; names: string[]; selected: number; isModel: boolean }) {
   const sc = f?.scores
-  if (!sc) return <p className="hint">No Q-values / probabilities for this policy.</p>
+  if (!sc) return <p className="hint">{isModel ? 'Q-values / probabilities: waiting for first step…' : 'No Q-values / probabilities for baseline policies.'}</p>
   const lo = sc.kind === 'probs' ? 0 : Math.min(...sc.values)
   const hi = sc.kind === 'probs' ? 1 : Math.max(...sc.values)
   const chosen = f.actions[sc.agent]

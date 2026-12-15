@@ -107,7 +107,11 @@ class Sim:
         for pol, env in zip(self.policies, self.envs, strict=True):
             self.obs.append(env.reset([self.layout]))
             pol.reset(env)
-        self.frames = [self._frame(k, None, None, 0) for k in range(len(self.envs))]
+        self.frames = []
+        for k, (pol, env) in enumerate(zip(self.policies, self.envs, strict=True)):
+            # scores the policy sees at step 0, so the UI can show Q-values/probs before the first step
+            scores = pol.act(env, self.obs[k])[1] if pol.score_kind else None
+            self.frames.append(self._frame(k, None, scores, 0))
 
     @property
     def done(self) -> bool:
@@ -137,7 +141,7 @@ class Sim:
                 }
             coll = int(info.collisions_step[0]) if info.collisions_step is not None else 0
             self.frames[k] = self._frame(k, acts, scores, coll)
-        return self.frames
+        return list(self.frames)
 
     def _frame(self, k: int, acts: np.ndarray | None, scores: np.ndarray | None, coll: int) -> dict[str, Any]:
         env, pol = self.envs[k], self.policies[k]
@@ -169,9 +173,12 @@ class Sim:
     def reference_routes(self) -> list[list[list[float]]]:
         return classical_routes(self.layout, self.env_cfg)
 
-    def run_to_end(self) -> None:
-        while not self.done:
-            self.step()
+    def steps(self, k: int) -> list[list[dict[str, Any]]]:
+        """Up to k steps (stops when done). Returns the frames after each step, oldest first."""
+        out: list[list[dict[str, Any]]] = []
+        while len(out) < k and not self.done:
+            out.append(self.step())
+        return out
 
     def done_msg(self) -> dict[str, Any]:
         return {"type": "done", "frames": self.frames, "summaries": self.summaries}
@@ -190,6 +197,12 @@ class Sim:
 
 
 MAX_MSGS_PER_S = 60
+RUN_TO_END_CHUNK = 200  # steps per frame message during run_to_end
+
+
+def frame_msg(batch: list[list[dict[str, Any]]]) -> dict[str, Any]:
+    """`frames` = latest per-policy frames (contract); `batch` = every step since the previous message."""
+    return {"type": "frame", "frames": batch[-1], "batch": batch}
 
 
 async def sim_ws(ws: WebSocket) -> None:
@@ -223,11 +236,7 @@ async def sim_ws(ws: WebSocket) -> None:
         while not sim.done:
             speed = sim.cfg.speed
             k = max(1, math.ceil(speed / MAX_MSGS_PER_S))
-            for _ in range(k):
-                frames = sim.step()
-                if sim.done:
-                    break
-            await ws.send_json({"type": "frame", "frames": frames})
+            await ws.send_json(frame_msg(sim.steps(k)))
             nxt += k / speed
             await asyncio.sleep(max(0.0, nxt - loop.time()))
             nxt = max(nxt, loop.time() - 0.5)  # don't burst to catch up after a stall
@@ -262,8 +271,7 @@ async def sim_ws(ws: WebSocket) -> None:
                         if sim.done:
                             await ws.send_json(sim.done_msg())
                         else:
-                            frames = sim.step()
-                            await ws.send_json({"type": "frame", "frames": frames})
+                            await ws.send_json(frame_msg([sim.step()]))
                             if sim.done:
                                 await ws.send_json(sim.done_msg())
                     elif action in ("reset", "restart"):
@@ -272,8 +280,9 @@ async def sim_ws(ws: WebSocket) -> None:
                         await ws.send_json(sim.init_msg())
                     elif action == "run_to_end":
                         await stop_play()
-                        await asyncio.to_thread(sim.run_to_end)
-                        await ws.send_json({"type": "frame", "frames": sim.frames})
+                        while not sim.done:
+                            batch = await asyncio.to_thread(sim.steps, RUN_TO_END_CHUNK)
+                            await ws.send_json(frame_msg(batch))
                         await ws.send_json(sim.done_msg())
                     else:
                         raise ValueError(f"unknown control action {action!r}")

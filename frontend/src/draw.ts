@@ -215,7 +215,10 @@ export function drawBoxes(canvas: HTMLCanvasElement, boxes: Box[], title: string
     ctx.fillStyle = muted
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    ctx.fillText(b.label.length > 14 ? `${b.label.slice(0, 13)}…` : b.label, cx, h - B + 6)
+    // fit the label to its slot (full names are in the HTML legend)
+    let lab = b.label
+    while (lab.length > 1 && ctx.measureText(lab).width > slot - 4) lab = lab.slice(0, -1)
+    ctx.fillText(lab === b.label ? lab : `${lab.slice(0, -1)}…`, cx, h - B + 6)
     const s = b.stats
     if (!s) return
     ctx.strokeStyle = b.color

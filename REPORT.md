@@ -6,7 +6,7 @@
 make setup          # venv + npm ci + Playwright chromium
 make dev            # backend :8000 + frontend :5173 (opens the browser)
 make test           # pytest (77 tests) + vitest (17 tests);  make e2e for the Playwright test
-make train-default  # retrain all shipped models + ablations + eval reports (~8 min on an M3 Max, 6 workers)
+make train-default  # retrain all shipped models + ablations + eval reports (~9 min on an M3 Max, 6 workers)
 docker compose up --build   # single container on :8000
 ```
 
@@ -89,7 +89,7 @@ On its seeded 4×20 layout, `dqn_fixed_4a20t` finishes in 77 steps with argmax (
 collisions. Greedy takes 79 and classical 83. Fine-tuning reached its best validation score after 50k transitions
 (17 s). `dqn_general` was already as good on this layout (77 with argmax), so the fine-tune's value is speed of
 convergence, not a better final policy. On random 4×20 layouts the fine-tuned model is slightly worse than the general
-one (median 105 vs 100), which is the expected specialisation trade-off.
+one (median 102 vs 100), which is the expected specialisation trade-off.
 
 ## Ablations (shipped `full` runs, 3M transitions each, seed 0, validation on 30 held-out 1×5 and 4×20 layouts)
 

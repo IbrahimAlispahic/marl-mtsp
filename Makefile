@@ -36,7 +36,7 @@ lint:
 e2e:
 	cd frontend && npm run e2e
 
-# Reproduce all shipped models, ablation runs and eval reports (~30-40 min on a 14-core laptop)
+# Reproduce all shipped models, ablation runs and eval reports (~9 min on a 14-core M3 Max)
 train-default:
 	cd $(BACK) && .venv/bin/python -m marl_mtsp.ship --workers 6
 

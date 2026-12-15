@@ -16,7 +16,7 @@ make dev       # backend :8000 + Vite :5173, opens http://localhost:5173
 make test      # pytest (env, algos, API, WebSocket) + vitest
 make e2e       # Playwright: plays dqn_general in the browser and checks targets get visited
 make lint      # ruff, mypy, eslint, tsc
-make train-default   # retrain every shipped model + ablation run and rewrite eval reports (~40 min, 14 cores)
+make train-default   # retrain every shipped model + ablation run and rewrite eval reports (~9 min on a 14-core M3 Max)
 docker compose up --build   # one container, app on http://localhost:8000
 ```
 
@@ -122,13 +122,14 @@ arrays (≈0.5 ms per step for 32 envs × 6 agents × 25 targets).
 CLI (from `backend/`):
 
 ```bash
-.venv/bin/python -m marl_mtsp.train --config configs/dqn_general.yaml --run my_run --set dqn.lr=5e-4
+.venv/bin/python -m marl_mtsp.train --config configs/dqn_general.yaml --set name=my_dqn --set dqn.lr=5e-4
 .venv/bin/python -m marl_mtsp.evaluate --model dqn_general --grid 1x5,4x20,8x40 --episodes 200
 .venv/bin/python -m marl_mtsp.ship            # everything shipped (= make train-default)
 .venv/bin/tensorboard --logdir ../runs
 ```
 
-Configs are YAML dumps of `TrainConfig` (`backend/marl_mtsp/config.py`), partial files allowed. `configs/`:
+`name` is the model directory (`models/<name>/`); shipped models refuse to be overwritten except by
+`make train-default`. Configs are YAML dumps of `TrainConfig` (`backend/marl_mtsp/config.py`), partial files allowed. `configs/`:
 `dqn_general.yaml`, `reinforce_general.yaml`, `dqn_fixed_4a20t.yaml`, `ablation_base.yaml`, smoke configs.
 
 Curriculum: N and M are drawn per episode from `[1, a_max] × [1, t_max]`, starting at (2, 5) and growing by

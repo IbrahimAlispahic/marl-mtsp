@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { Frame } from './api'
 import {
   boxStats,
   deepMerge,
+  appendFrames,
   ema,
+  fmtTime,
   fieldKind,
   flatten,
   formatField,
@@ -157,5 +160,28 @@ describe('config form mapping', () => {
     expect(all.sort()).toEqual(flatten(defaults).map(([p]) => p).filter((p) => p !== 'algo').sort())
     expect(groups.find((g) => g.title === 'Ablation toggles')!.paths).toContain('dqn.double')
     expect(groups.find((g) => g.title === 'Network')!.paths).toContain('dqn.dueling')
+  })
+})
+
+describe('appendFrames', () => {
+  const f = (step: number) => ({ step }) as Frame
+  it('accepts one frame or a list of frames per policy and drops stale steps', () => {
+    const h: Frame[][] = [[f(0)]]
+    appendFrames(h, [f(1), f(1)])
+    expect(h.map((x) => x.map((y) => y.step))).toEqual([[0, 1], [1]])
+    appendFrames(h, [[f(2), f(3), f(4)], [f(1), f(2)]])
+    expect(h.map((x) => x.map((y) => y.step))).toEqual([[0, 1, 2, 3, 4], [1, 2]])
+    appendFrames(h, [f(4)]) // e.g. the final frame repeated in "done"
+    expect(h[0].length).toBe(5)
+  })
+})
+
+describe('fmtTime', () => {
+  it('treats offset-less timestamps as UTC and renders local time', () => {
+    const local = fmtTime('2026-01-02T03:04:05')
+    expect(local).toBe(fmtTime('2026-01-02T03:04:05+00:00'))
+    const d = new Date(Date.UTC(2026, 0, 2, 3, 4, 5))
+    expect(local).toContain(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:05`)
+    expect(fmtTime(null)).toBe('–')
   })
 })

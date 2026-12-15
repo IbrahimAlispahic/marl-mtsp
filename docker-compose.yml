@@ -7,5 +7,9 @@ services:
       MARL_MTSP_MAX_JOBS: "2"
     volumes:
       - app-data:/app/data
+      - app-models:/app/models   # seeded from the image's shipped models on first start
+      - app-runs:/app/runs
 volumes:
   app-data:
+  app-models:
+  app-runs:

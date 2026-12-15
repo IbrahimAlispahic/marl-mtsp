@@ -1,5 +1,5 @@
 // Pure logic (unit-tested in lib.test.ts): smoothing, box-plot stats, coordinates, frame player, config form mapping.
-import type { Series, TrainConfig, XY } from './api'
+import type { Frame, Series, TrainConfig, XY } from './api'
 
 // ---- smoothing ----
 
@@ -22,6 +22,29 @@ export function mergeSeries(a: Series | undefined, b: Series): Series {
   const last = a[a.length - 1][0]
   const fresh = b.filter((p) => p[0] > last)
   return fresh.length ? a.concat(fresh) : a
+}
+
+// ---- sim frames ----
+
+/**
+ * Append the frames of one server message to per-policy histories (mutates `hist`).
+ * Accepts one Frame per policy or a list of Frames per policy (batched / skipped intermediate steps);
+ * frames not newer than the last kept step are dropped.
+ */
+export function appendFrames(hist: Frame[][], frames: readonly (Frame | readonly Frame[])[]): void {
+  frames.forEach((entry, i) => {
+    const h = (hist[i] ??= [])
+    for (const f of Array.isArray(entry) ? entry : [entry as Frame]) if (!h.length || h[h.length - 1].step < f.step) h.push(f)
+  })
+}
+
+/** Backend timestamps are UTC ISO strings (offset optional) → local "YYYY-MM-DD HH:MM:SS"-ish. */
+export function fmtTime(iso: string | null | undefined): string {
+  if (!iso) return '–'
+  const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`)
+  if (Number.isNaN(d.getTime())) return iso
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
 // ---- box plots ----

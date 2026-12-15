@@ -141,6 +141,7 @@ def model_download(name: str) -> Response:
 @app.delete("/api/models/{name}")
 def model_delete(name: str) -> dict[str, bool]:
     _model_or_404(name)
+    _not_shipped(name)
     reg.delete_model(name)
     return {"ok": True}
 

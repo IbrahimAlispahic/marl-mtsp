@@ -71,6 +71,7 @@ export function Chart({ title, lines, smoothing, height = 180 }: { title: string
         height,
         series,
         legend: { show: lines.length > 1, live: false },
+        padding: [null, 28, null, null], // room for the last x tick label
         scales: { x: { time: false } },
         axes: [axis, { ...axis, size: 56 }],
         cursor: { drag: { x: true, y: false } },
@@ -162,11 +163,20 @@ export function BoxPlots({ rows }: { rows: EvalRow[] }) {
   const policies = useMemo(() => [...new Set(rows.map((r) => r.policy))], [rows])
   const configs = [...new Set(rows.map((r) => `${r.n_agents}x${r.n_targets}`))]
   return (
-    <div className="grid-auto">
+    <>
+      <div className="legend" aria-label="box plot legend">
+        {policies.map((p, i) => (
+          <span key={p}>
+            <span className="swatch" style={{ background: PALETTE[i % PALETTE.length] }} /> {p}
+          </span>
+        ))}
+      </div>
+      <div className="grid-auto">
       {configs.map((c) => (
         <BoxCanvas key={c} title={`episode length, N×M = ${c.replace('x', '×')}`} rows={rows.filter((r) => `${r.n_agents}x${r.n_targets}` === c)} policies={policies} />
       ))}
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -226,10 +236,10 @@ export function TrajectoryModal({ traj, onClose, title }: { traj: Trajectory; on
         <canvas ref={canvas} className="sim-canvas" style={{ width: 480 }} />
         <div className="row">
           <button onClick={() => (idx >= n - 1 ? (setPos(0), setPlaying(true)) : setPlaying(!playing))}>{playing ? 'Pause' : idx >= n - 1 ? 'Replay' : 'Play'}</button>
-          <input type="range" min={0} max={Math.max(0, n - 1)} value={idx} onChange={(e) => (setPlaying(false), setPos(Number(e.target.value)))} style={{ flex: 1 }} />
+          <input type="range" aria-label="frame" min={0} max={Math.max(0, n - 1)} value={idx} onChange={(e) => (setPlaying(false), setPos(Number(e.target.value)))} style={{ flex: 1 }} />
           <label>
             speed {speed}
-            <input type="range" min={1} max={300} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
+            <input type="range" aria-label="playback speed" min={1} max={300} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
           </label>
         </div>
         {f && (
@@ -239,6 +249,21 @@ export function TrajectoryModal({ traj, onClose, title }: { traj: Trajectory; on
           </p>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Fixed-position status message (doesn't shift layout); auto-hides. Pass the setState of the message. */
+export function Toast({ msg, setMsg }: { msg: string; setMsg: (s: string) => void }) {
+  useEffect(() => {
+    if (!msg) return
+    const t = setTimeout(() => setMsg(''), 6000)
+    return () => clearTimeout(t)
+  }, [msg, setMsg])
+  if (!msg) return null
+  return (
+    <div className={`toast ${/error|\b[45]\d\d\b/i.test(msg) ? 'error' : ''}`} role="status" onClick={() => setMsg('')} data-testid="toast">
+      {msg}
     </div>
   )
 }

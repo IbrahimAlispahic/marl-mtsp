@@ -495,3 +495,38 @@ pre.md {
 .chart .u-legend .u-series:nth-child(2n + 1) {
   display: none;
 }
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: 420px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px #0003;
+  z-index: 20;
+  cursor: pointer;
+}
+.toast.error {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.run-list label.check > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-list .status,
+.run-list .tag {
+  flex-shrink: 0;
+}

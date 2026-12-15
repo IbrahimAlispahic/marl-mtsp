@@ -397,8 +397,9 @@ function simSession(ws) {
     sims.forEach((s) => s.step(cfg.selected_agent))
     if (sims.every((s) => s.done)) {
       stop()
+      out({ type: 'frame', frames: frames(), batch: [frames()] })
       out({ type: 'done', frames: frames(), summaries: sims.map((s) => s.summary()) })
-    } else out({ type: 'frame', frames: frames() })
+    } else out({ type: 'frame', frames: frames(), batch: [frames()] })
   }
   const loop = () => {
     if (!playing) return
@@ -440,7 +441,15 @@ function simSession(ws) {
         break
       case 'run_to_end':
         stop()
-        while (!sims.every((s) => s.done)) sims.forEach((s) => s.step(cfg.selected_agent))
+        // streamed like the backend: frame messages carrying ≤200-step batches, then done
+        for (let batch = []; !sims.every((s) => s.done); ) {
+          sims.forEach((s) => s.step(cfg.selected_agent))
+          batch.push(frames())
+          if (batch.length === 200 || sims.every((s) => s.done)) {
+            out({ type: 'frame', frames: batch[batch.length - 1], batch })
+            batch = []
+          }
+        }
         out({ type: 'done', frames: frames(), summaries: sims.map((s) => s.summary()) })
         break
     }

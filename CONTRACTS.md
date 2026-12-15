@@ -189,7 +189,8 @@ Server → client:
 ```jsonc
 {"type": "init", "layout": {...}, "reference_routes": [[[x,y]...]...], "action_names": [...],
  "policies": [PolicySpec, PolicySpec?], "frames": [Frame, Frame?]}
-{"type": "frame", "frames": [Frame, Frame?]}      // one per policy (index 1 only in compare mode)
+{"type": "frame", "frames": [Frame, Frame?],      // latest frame per policy (index 1 only in compare mode)
+ "batch": [[Frame, Frame?], ...]}               // every env step since the previous message, oldest first; batch[-1] == frames
 {"type": "done",  "frames": [...], "summaries": [{success, length, total_reward, collisions, path_length}]}
 {"type": "error", "message": string}
 ```
@@ -208,8 +209,10 @@ Server pushes `{"type": "metrics", "data": {key: [[step, value]]}}` (incremental
 ## 10. Additive details (as implemented)
 - `GET /models/{name}` also returns `config` (= train_config), `eval_report_md`, `best_at_env_steps`.
 - `POST /jobs/eval` accepts an optional `name`. Train jobs get run name `<cfg.name>_<UTC timestamp>`; presets use `cfg.name`
-  (suffixed `_2`, `_3`… if the run exists). Models with `meta.shipped == true` cannot be overwritten (409).
+  (suffixed `_2`, `_3`… if the run exists). Models with `meta.shipped == true` cannot be overwritten or deleted (409); the trainer refuses too unless
+  `MARL_MTSP_OVERWRITE_SHIPPED=1` (set by `make train-default`).
 - `POST /jobs/{id}/preview` → 404 until a checkpoint exists.
-- Frames: the initial frame has `actions: []`, `scores: null`; at high speed only the last of several batched steps is sent.
+- Frames: the initial frame has `actions: []` and `scores` for model policies. High speed and run_to_end deliver every step via `batch`
+  (run_to_end streams frame messages of ≤ 200 steps, then `done`). `set` with `index` changes only that policy.
   `/episodes/run` returns policy 0's frames only.
 - NaN/inf in JSON responses are sent as `null`.

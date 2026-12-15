@@ -152,6 +152,7 @@ def test_queued_stop_preview_presets(
     (reg.model_dir(tiny_model) / "meta.json").write_text(json.dumps({**meta, "shipped": True}))
     assert client.post("/api/jobs/train", json={"config": cfg}).status_code == 409
     assert client.post(f"/api/jobs/{j['id']}/relaunch").status_code == 409
+    assert client.delete(f"/api/models/{tiny_model}").status_code == 409
     for x in client.get("/api/jobs").json():
         client.post(f"/api/jobs/{x['id']}/stop")
 

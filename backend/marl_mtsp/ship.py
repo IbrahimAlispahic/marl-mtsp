@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -135,6 +136,7 @@ def eval_fixed(episodes: int) -> None:
 
 
 def main() -> None:
+    os.environ["MARL_MTSP_OVERWRITE_SHIPPED"] = "1"  # inherited by spawned workers
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--stage", default="all", choices=["train", "fixed", "eval", "all"])
     ap.add_argument("--workers", type=int, default=6)

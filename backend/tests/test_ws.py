@@ -66,6 +66,17 @@ def recv_until(ws: WebSocketTestSession, kind: str) -> dict[str, Any]:
     raise AssertionError(kind)
 
 
+def steps_until_done(ws: WebSocketTestSession) -> tuple[list[int], dict[str, Any]]:
+    """Step numbers of policy 0 over all `batch` entries until `done`; also returns the done message."""
+    steps: list[int] = []
+    while True:
+        m = ws.receive_json()
+        if m["type"] == "done":
+            return steps, m
+        assert m["type"] == "frame" and m["batch"][-1] == m["frames"]
+        steps += [b[0]["step"] for b in m["batch"]]
+
+
 def test_sim_protocol(client: TestClient) -> None:
     with client.websocket_connect("/ws/sim") as ws:
         ws.send_json({"type": "control", "action": "step"})
@@ -77,9 +88,11 @@ def test_sim_protocol(client: TestClient) -> None:
         ws.send_json({"type": "control", "action": "step"})
         f = ws.receive_json()
         assert f["type"] == "frame" and set(f["frames"][0]) == FRAME_KEYS and f["frames"][0]["step"] == 1
-        assert len(f["frames"][0]["actions"]) == 2
+        assert len(f["frames"][0]["actions"]) == 2 and f["batch"] == [f["frames"]]
         ws.send_json({"type": "control", "action": "run_to_end"})
-        done = recv_until(ws, "done")
+        steps, done = steps_until_done(ws)
+        last = done["frames"][0]["step"]
+        assert steps == list(range(2, last + 1))  # every intermediate frame was sent
         assert done["frames"][0]["done"] and set(done["summaries"][0]) >= {"success", "length", "path_length"}
         ws.send_json({"type": "control", "action": "restart"})
         again = ws.receive_json()
@@ -88,7 +101,31 @@ def test_sim_protocol(client: TestClient) -> None:
         assert ws.receive_json()["layout"] != init["layout"]
         ws.send_json({"type": "set", "speed": 300, "selected_agent": 1})
         ws.send_json({"type": "control", "action": "play"})
-        assert recv_until(ws, "done")["frames"][0]["done"]
+        steps, done = steps_until_done(ws)
+        assert done["frames"][0]["done"] and steps == list(range(1, done["frames"][0]["step"] + 1))
+
+
+def test_sim_model_scores_and_per_policy_set(client: TestClient) -> None:
+    from marl_mtsp.config import NetConfig, TrainConfig
+    from marl_mtsp.registry import models as reg
+
+    tc = TrainConfig(name="tiny_ws", net=NetConfig(hidden=[16]))
+    meta = reg.build_meta(tc)
+    reg.save_model("tiny_ws", reg.net_from_meta(meta), meta, tc)
+    pol = {"kind": "model", "name": "tiny_ws", "selection": "softmax", "temperature": 0.3}
+    with client.websocket_connect("/ws/sim") as ws:
+        ws.send_json({"type": "config", "config": cfg(policy=pol, compare_policy=pol)})
+        init = ws.receive_json()
+        for f in init["frames"]:  # Q-values are available before the first step
+            assert f["scores"]["kind"] == "q" and len(f["scores"]["values"]) == 9 and f["actions"] == []
+        ws.send_json({"type": "set", "index": 1, "selection": "argmax", "temperature": 0.7})
+        ws.send_json({"type": "set", "index": 0, "epsilon": 0.2})
+        ws.send_json({"type": "control", "action": "restart"})
+        p0, p1 = ws.receive_json()["policies"]
+        assert (p0["selection"], p0["temperature"], p0["epsilon"]) == ("softmax", 0.3, 0.2)
+        assert (p1["selection"], p1["temperature"], p1["epsilon"]) == ("argmax", 0.7, 0.05)
+        ws.send_json({"type": "control", "action": "step"})
+        assert all(f["scores"] for f in ws.receive_json()["frames"])
 
 
 def test_sim_compare_and_errors(client: TestClient) -> None:
@@ -103,7 +140,7 @@ def test_sim_compare_and_errors(client: TestClient) -> None:
         ws.send_json({"type": "control", "action": "step"})
         assert len(ws.receive_json()["frames"]) == 2
         ws.send_json({"type": "control", "action": "run_to_end"})
-        done = recv_until(ws, "done")
+        _steps, done = steps_until_done(ws)
         assert len(done["summaries"]) == 2 and all(done["summaries"])
 
         for bad in (
