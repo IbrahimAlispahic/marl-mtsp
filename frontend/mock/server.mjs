@@ -72,6 +72,7 @@ class Sim {
     const m = L.targets.length
     this.maxSteps = Math.min(400 + 40 * Math.ceil(m / n), 3000)
     this.reassign()
+    if (this.policy.kind === 'model') this.choose(0, 0) // like the backend: step-0 frame carries scores
   }
   get done() {
     return this.visited.every(Boolean) || this.t >= this.maxSteps
@@ -170,7 +171,7 @@ class Sim {
       total_reward: this.cum.reduce((a, b) => a + b, 0),
       done,
       success: this.visited.every(Boolean),
-      actions: [...this.actions],
+      actions: this.t === 0 ? [] : [...this.actions],
       scores: this.scores,
     }
   }
@@ -416,7 +417,8 @@ function simSession(ws) {
     if (!cfg) return out({ type: 'error', message: 'send config first' })
     if (msg.type === 'set') {
       for (const k of ['speed', 'selected_agent']) if (msg[k] != null) cfg[k] = msg[k]
-      for (const k of ['selection', 'temperature', 'epsilon']) if (msg[k] != null) sims.forEach((s) => (s.policy[k] = msg[k]))
+      const sim = sims[msg.index ?? 0] // like the backend: `index` picks the policy (0 main, 1 compare)
+      for (const k of ['selection', 'temperature', 'epsilon']) if (msg[k] != null && sim) sim.policy[k] = msg[k]
       return
     }
     switch (msg.action) {

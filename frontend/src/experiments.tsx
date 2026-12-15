@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Job, Metrics, ModelMeta, PolicySpec, Preset, Run, Selection } from './api'
 import { BASELINE_FALLBACK, DEFAULT_GRID, api, spec } from './api'
-import { formatGrid, parseGrid, presetOf } from './lib'
-import { BoxPlots, Chart, EvalTable, PALETTE, usePoll } from './ui'
+import { fmtTime, formatGrid, parseGrid, presetOf } from './lib'
+import { BoxPlots, Chart, EvalTable, PALETTE, Toast, usePoll } from './ui'
 
 const METRIC_KEYS = ['episode_reward', 'episode_length', 'success', 'collisions', 'val_score', 'loss', 'mean_q', 'epsilon', 'curriculum_level', 'entropy', 'lr', 'n_agents_max', 'n_targets_max']
 
@@ -61,14 +61,14 @@ export function ExperimentsPage() {
 
   return (
     <div className="page">
-      {msg && <div className="banner">{msg}</div>}
+      <Toast msg={msg} setMsg={setMsg} />
       <section className="panel">
         <div className="row spread">
           <h2>Learning curves</h2>
           <div className="row">
             <label>
               metric{' '}
-              <select value={key} onChange={(e) => setKey(e.target.value)} data-testid="metric-key">
+              <select aria-label="metric" value={key} onChange={(e) => setKey(e.target.value)} data-testid="metric-key">
                 {METRIC_KEYS.map((k) => (
                   <option key={k}>{k}</option>
                 ))}
@@ -76,7 +76,7 @@ export function ExperimentsPage() {
             </label>
             <label>
               smoothing <b>{smoothing.toFixed(2)}</b>
-              <input type="range" min={0} max={0.99} step={0.01} value={smoothing} onChange={(e) => setSmoothing(Number(e.target.value))} />
+              <input type="range" aria-label="smoothing (EMA)" min={0} max={0.99} step={0.01} value={smoothing} onChange={(e) => setSmoothing(Number(e.target.value))} />
             </label>
           </div>
         </div>
@@ -85,8 +85,8 @@ export function ExperimentsPage() {
             {runs.length === 0 && <p className="hint">No runs.</p>}
             {runs.map((r) => (
               <label key={r.name} className="check">
-                <input type="checkbox" checked={picked.includes(r.name)} onChange={() => toggle(r.name)} />
-                <span>{r.name}</span>
+                <input type="checkbox" aria-label={`overlay run ${r.name}`} checked={picked.includes(r.name)} onChange={() => toggle(r.name)} />
+                <span title={r.name}>{r.name}</span>
                 <span className={`status ${r.status}`}>{r.status}</span>
                 {r.shipped && <span className="tag">shipped</span>}
               </label>
@@ -141,7 +141,7 @@ function EvalSection() {
   const [baselines, setBaselines] = useState<string[]>(BASELINE_FALLBACK)
   const [pickedModels, setPickedModels] = useState<string[]>([])
   const [pickedBaselines, setPickedBaselines] = useState<string[]>(['greedy', 'classical'])
-  const [selection, setSelection] = useState<Selection>('argmax')
+  const [selection, setSelection] = useState<Selection>('softmax')
   const [temperature, setTemperature] = useState(0.3)
   const [gridText, setGridText] = useState(formatGrid(DEFAULT_GRID))
   const [episodes, setEpisodes] = useState(100)
@@ -153,7 +153,7 @@ function EvalSection() {
   useEffect(() => {
     api<ModelMeta[]>('/models').then((ms) => {
       setModels(ms)
-      setPickedModels(ms.slice(0, 1).map((x) => x.name))
+      setPickedModels([ms.find((x) => x.name === 'dqn_general')?.name ?? ms[0]?.name].filter((x): x is string => Boolean(x)))
     }, () => {})
     api<string[]>('/baselines').then(setBaselines, () => {})
   }, [])
@@ -182,7 +182,6 @@ function EvalSection() {
       const job = await api<Job>('/jobs/eval', { json: { policies, grid, episodes, seed } })
       setJobs((js) => [job, ...js])
       setShownId(String(job.id))
-      setMsg(`queued eval job ${job.id}`)
     } catch (e) {
       setMsg(String(e))
     }
@@ -198,7 +197,7 @@ function EvalSection() {
           <legend>models</legend>
           {models.map((x) => (
             <label key={x.name} className="check">
-              <input type="checkbox" checked={pickedModels.includes(x.name)} onChange={() => toggle(setPickedModels, x.name)} /> {x.name}
+              <input type="checkbox" aria-label={`evaluate model ${x.name}`} checked={pickedModels.includes(x.name)} onChange={() => toggle(setPickedModels, x.name)} /> {x.name}
             </label>
           ))}
           {models.length === 0 && <p className="hint">no models</p>}
@@ -207,7 +206,7 @@ function EvalSection() {
           <legend>baselines</legend>
           {baselines.map((b) => (
             <label key={b} className="check">
-              <input type="checkbox" checked={pickedBaselines.includes(b)} onChange={() => toggle(setPickedBaselines, b)} /> {b}
+              <input type="checkbox" aria-label={`evaluate baseline ${b}`} checked={pickedBaselines.includes(b)} onChange={() => toggle(setPickedBaselines, b)} /> {b}
             </label>
           ))}
         </fieldset>
@@ -244,15 +243,15 @@ function EvalSection() {
           </button>
         </fieldset>
       </div>
-      {msg && <p className="hint">{msg}</p>}
+      <Toast msg={msg} setMsg={setMsg} />
 
       {evalJobs.length > 0 && (
         <label>
           results of{' '}
-          <select value={shown?.id ?? ''} onChange={(e) => setShownId(e.target.value)}>
+          <select aria-label="eval job" value={shown?.id ?? ''} onChange={(e) => setShownId(e.target.value)}>
             {evalJobs.map((j) => (
               <option key={j.id} value={j.id}>
-                {j.name} · {j.status} · {j.created_at?.slice(0, 19)}
+                {j.name} · {j.status} · {fmtTime(j.created_at)}
               </option>
             ))}
           </select>

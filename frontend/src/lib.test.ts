@@ -5,6 +5,7 @@ import {
   deepMerge,
   appendFrames,
   ema,
+  fmtSI,
   fmtTime,
   fieldKind,
   flatten,
@@ -183,5 +184,11 @@ describe('fmtTime', () => {
     const d = new Date(Date.UTC(2026, 0, 2, 3, 4, 5))
     expect(local).toContain(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:05`)
     expect(fmtTime(null)).toBe('–')
+  })
+})
+
+describe('fmtSI', () => {
+  it('compacts axis numbers', () => {
+    expect([fmtSI(1_500_000), fmtSI(2000), fmtSI(500_000), fmtSI(0.5), fmtSI(-2500)]).toEqual(['1.5M', '2k', '500k', '0.5', '-2.5k'])
   })
 })

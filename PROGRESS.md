@@ -11,4 +11,9 @@
   - `make train-default` (marl_mtsp.ship): all 3 models + 8 ablation arms + reports in 7.4 min + 1 min eval.
   - Quality bars: all pass (see models/dqn_general/eval_report.md).
 - M7 UI checked in browser: sim 4×20 / 8×40 with same model, compare mode, trails, Q-bars, training job start → live charts → preview → stop → model listed.
-- M8 Independent verification: see below.
+- M8 Independent verification (fresh reviewer, clean clone): every checklist item PASS; independent eval reproduced eval_report.md exactly;
+  3M-step reduced repro within variance (4×20 median 102 vs 100). Fixed after review: shipped models guarded against overwrite/delete
+  (API 409 + trainer refusal), committed stray UI test runs removed (+ .gitignore whitelist), run-to-end/high-speed now stream every
+  frame (`batch`), per-policy selection in compare mode (softmax vs argmax side by side), step-0 Q-values, export reflects live
+  settings, doc number mismatches, docker volumes for models/runs, Experiments/Models/Training UX and a11y fixes.
+- M9 Docs: README, REPORT, CONTRACTS updated.

@@ -279,6 +279,14 @@ export function fmtDuration(s: number | null | undefined): string {
   return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
 }
 
+/** Compact axis label: 1500000 → "1.5M", 2000 → "2k". */
+export function fmtSI(x: number): string {
+  const a = Math.abs(x)
+  if (a >= 1e6) return `${+(x / 1e6).toFixed(2)}M`
+  if (a >= 1e3) return `${+(x / 1e3).toFixed(1)}k`
+  return String(+x.toFixed(2))
+}
+
 export const fmt = (x: number | null | undefined, d = 2) => (x == null || !Number.isFinite(x) ? '–' : x.toFixed(d))
 
 /** Distinct agent colours (up to 10 agents). */

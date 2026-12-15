@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import type { Job, ModelDetail, ModelMeta } from './api'
 import { BASELINE_FALLBACK, DEFAULT_GRID, api, spec } from './api'
-import { fmt, fmtDuration } from './lib'
-import { BoxPlots, EvalTable } from './ui'
+import { fmt, fmtDuration, fmtTime } from './lib'
+import { BoxPlots, EvalTable, Toast } from './ui'
 
 export function ModelsPage() {
   const [models, setModels] = useState<ModelMeta[]>([])
@@ -53,7 +53,7 @@ export function ModelsPage() {
 
   return (
     <div className="page">
-      {msg && <div className="banner">{msg}</div>}
+      <Toast msg={msg} setMsg={setMsg} />
       <section className="panel">
         <h2>Models</h2>
         <table className="tbl" data-testid="models-table">
@@ -65,7 +65,7 @@ export function ModelsPage() {
               <th>net</th>
               <th>env steps</th>
               <th>wall time</th>
-              <th>created</th>
+              <th>created (local)</th>
               <th>best val</th>
               <th />
             </tr>
@@ -84,7 +84,7 @@ export function ModelsPage() {
                 </td>
                 <td>{x.env_steps?.toLocaleString()}</td>
                 <td>{fmtDuration(x.wall_time_s)}</td>
-                <td>{x.created_at?.slice(0, 16).replace('T', ' ')}</td>
+                <td>{fmtTime(x.created_at).slice(0, 16)}</td>
                 <td>{fmt(x.best_val_score, 3)}</td>
                 <td className="actions" onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => (location.hash = `#/sim?policy=${encodeURIComponent(`model:${x.name}`)}`)}>Open in simulation</button>
@@ -92,7 +92,13 @@ export function ModelsPage() {
                   <a className="button" href={`/api/models/${encodeURIComponent(x.name)}/download`} download>
                     Download
                   </a>
-                  <button className="danger" onClick={() => remove(x.name)}>
+                  <button
+                    className="danger"
+                    onClick={() => remove(x.name)}
+                    disabled={x.shipped}
+                    title={x.shipped ? 'shipped models cannot be deleted' : `delete ${x.name}`}
+                    data-testid={`delete-${x.name}`}
+                  >
                     Delete
                   </button>
                 </td>
@@ -113,7 +119,7 @@ export function ModelsPage() {
           {detail.eval_report ? (
             <>
               <h3>
-                Eval report · {detail.eval_report.episodes} episodes · seed {detail.eval_report.seed} · {detail.eval_report.created_at?.slice(0, 16)}
+                Eval report · {detail.eval_report.episodes} episodes · seed {detail.eval_report.seed} · {fmtTime(detail.eval_report.created_at).slice(0, 16)}
               </h3>
               <EvalTable rows={detail.eval_report.rows} />
               <BoxPlots rows={detail.eval_report.rows} />

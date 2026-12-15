@@ -4,7 +4,7 @@ import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
 import type { EvalRow, Series, Trajectory, XY } from './api'
 import { drawBoxes, drawScene } from './draw'
-import { AGENT_COLORS, boxStats, ema, fmt, playerTick } from './lib'
+import { AGENT_COLORS, boxStats, ema, fmt, fmtSI, playerTick } from './lib'
 
 export const PALETTE = AGENT_COLORS
 
@@ -73,7 +73,7 @@ export function Chart({ title, lines, smoothing, height = 180 }: { title: string
         legend: { show: lines.length > 1, live: false },
         padding: [null, 28, null, null], // room for the last x tick label
         scales: { x: { time: false } },
-        axes: [axis, { ...axis, size: 56 }],
+        axes: [{ ...axis, values: (_u, splits) => splits.map(fmtSI) }, { ...axis, size: 56 }],
         cursor: { drag: { x: true, y: false } },
       },
       dataRef.current,
@@ -171,7 +171,8 @@ export function BoxPlots({ rows }: { rows: EvalRow[] }) {
           </span>
         ))}
       </div>
-      <div className="grid-auto">
+      {/* ~80px per box so labels stay readable; full names are in the legend above */}
+      <div className="grid-auto" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${Math.max(340, 80 * policies.length)}px), 1fr))` }}>
       {configs.map((c) => (
         <BoxCanvas key={c} title={`episode length, N×M = ${c.replace('x', '×')}`} rows={rows.filter((r) => `${r.n_agents}x${r.n_targets}` === c)} policies={policies} />
       ))}

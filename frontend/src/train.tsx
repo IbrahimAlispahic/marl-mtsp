@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Job, Metrics, ModelDetail, ModelMeta, TrainConfig, Trajectory } from './api'
 import { api, wsUrl } from './api'
-import { type AlgoUi, ENUMS, deepMerge, fieldKind, fmtDuration, formatField, getAlgoUi, getPath, groupFields, mergeSeries, parseField, setAlgoUi, setPath } from './lib'
-import { Chart, PALETTE, TrajectoryModal, usePoll } from './ui'
+import { type AlgoUi, ENUMS, deepMerge, fieldKind, fmtDuration, fmtTime, formatField, getAlgoUi, getPath, groupFields, mergeSeries, parseField, setAlgoUi, setPath } from './lib'
+import { Chart, PALETTE, Toast, TrajectoryModal, usePoll } from './ui'
 
 export const TRAIN_CHARTS: [string, string][] = [
   ['episode_reward', 'total reward'],
@@ -28,7 +28,8 @@ export function TrainPage() {
   const [bad, setBad] = useState<Record<string, string>>({})
   const [jobs, setJobs] = useState<Job[]>([])
   const [jobId, setJobId] = useState<Job['id'] | null>(null)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState('') // errors → toast
+  const [submitted, setSubmitted] = useState<Job['id'] | null>(null)
 
   useEffect(() => {
     api<{ config: TrainConfig }>('/config/defaults').then(
@@ -66,7 +67,7 @@ export function TrainPage() {
     if (Object.keys(bad).length) return setMsg(`fix invalid fields: ${Object.keys(bad).join(', ')}`)
     try {
       const job = await api<Job>('/jobs/train', { json: { config: cfg } })
-      setMsg(`queued job ${job.id} (${job.name})`)
+      setSubmitted(job.id)
       setJobId(job.id)
       setJobs((js) => [job, ...js.filter((j) => j.id !== job.id)])
     } catch (e) {
@@ -82,10 +83,10 @@ export function TrainPage() {
     const kind = fieldKind(path, value)
     const set = (v: unknown) => setCfg((c) => (c ? setPath(c, path, v) : c))
     let input
-    if (kind === 'bool') input = <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
+    if (kind === 'bool') input = <input type="checkbox" aria-label={path} checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
     else if (kind === 'enum')
       input = (
-        <select value={String(value)} onChange={(e) => set(typeof ENUMS[path][0] === 'number' ? Number(e.target.value) : e.target.value)}>
+        <select aria-label={path} value={String(value)} onChange={(e) => set(typeof ENUMS[path][0] === 'number' ? Number(e.target.value) : e.target.value)}>
           {ENUMS[path].map((o) => (
             <option key={o}>{o}</option>
           ))}
@@ -93,7 +94,7 @@ export function TrainPage() {
       )
     else if (kind === 'model')
       input = (
-        <select value={(value as string) ?? ''} onChange={(e) => set(e.target.value || null)}>
+        <select aria-label={path} value={(value as string) ?? ''} onChange={(e) => set(e.target.value || null)}>
           <option value="">(none)</option>
           {models.map((x) => (
             <option key={x.name}>{x.name}</option>
@@ -103,6 +104,7 @@ export function TrainPage() {
     else
       input = (
         <input
+          aria-label={path}
           className={bad[path] ? 'invalid' : ''}
           title={bad[path] ?? ''}
           value={drafts[path] ?? formatField(kind, value)}
@@ -139,6 +141,7 @@ export function TrainPage() {
   }
 
   const job = jobs.find((j) => j.id === jobId) ?? null
+  const submittedJob = jobs.find((j) => j.id === submitted) ?? null
 
   return (
     <div className="page">
@@ -175,7 +178,14 @@ export function TrainPage() {
             </button>
           </div>
         </div>
-        {msg && <p className="hint">{msg}</p>}
+        <Toast msg={msg} setMsg={setMsg} />
+        {submittedJob && (
+          <p className="hint" data-testid="submitted-status">
+            job {String(submittedJob.id)} ({submittedJob.name}): <span className={`status ${submittedJob.status}`}>{submittedJob.status}</span>
+            {submittedJob.status === 'running' ? ` · ${Math.round(submittedJob.progress * 100)}%` : ''}
+            {submittedJob.error ? ` · ${submittedJob.error}` : ''}
+          </p>
+        )}
         {cfg && (
           <div className="form-grid">
             {groups.map((g) => (
@@ -184,7 +194,7 @@ export function TrainPage() {
                 {g.title === 'General & budget' && (
                   <label>
                     <span>algo</span>
-                    <select value={getAlgoUi(cfg)} onChange={(e) => setCfg(setAlgoUi(cfg, e.target.value as AlgoUi))}>
+                    <select aria-label="algo" value={getAlgoUi(cfg)} onChange={(e) => setCfg(setAlgoUi(cfg, e.target.value as AlgoUi))}>
                       <option value="dqn">DQN</option>
                       <option value="ddqn">Double DQN</option>
                       <option value="reinforce">REINFORCE</option>
@@ -232,7 +242,7 @@ export function JobsTable({ jobs, selected, onSelect, onAct }: { jobs: Job[]; se
             <th>status</th>
             <th style={{ width: '22%' }}>progress</th>
             <th>ETA</th>
-            <th>created</th>
+            <th>created (local)</th>
             <th />
           </tr>
         </thead>
@@ -252,7 +262,7 @@ export function JobsTable({ jobs, selected, onSelect, onAct }: { jobs: Job[]; se
                 </div>
               </td>
               <td>{j.status === 'running' ? fmtDuration(j.eta_s) : '–'}</td>
-              <td>{j.created_at?.replace('T', ' ').slice(0, 19)}</td>
+              <td>{fmtTime(j.created_at)}</td>
               <td className="actions" onClick={(e) => e.stopPropagation()}>
                 {(j.status === 'running' || j.status === 'queued') && <button onClick={() => onAct(j, 'stop')}>Stop</button>}
                 <button onClick={() => onAct(j, 'relaunch')}>Relaunch</button>
@@ -305,7 +315,7 @@ function JobCharts({ job }: { job: Job }) {
         </h2>
         <label>
           smoothing <b>{smoothing.toFixed(2)}</b>
-          <input type="range" min={0} max={0.99} step={0.01} value={smoothing} onChange={(e) => setSmoothing(Number(e.target.value))} />
+          <input type="range" aria-label="smoothing (EMA)" min={0} max={0.99} step={0.01} value={smoothing} onChange={(e) => setSmoothing(Number(e.target.value))} />
         </label>
       </div>
       <div className="grid-charts">
