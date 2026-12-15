@@ -126,9 +126,9 @@
   "created_at": "2026-12-15T11:05:22+00:00",
   "shipped": false,
   "run": "abl_weight_decay_wd_full",
-  "env_steps": 1650026,
-  "episodes": 4736,
-  "wall_time_s": 75.0,
+  "env_steps": 3000063,
+  "episodes": 9488,
+  "wall_time_s": 124.0,
   "best_val_score": 0.7816666666666667,
   "best_at_env_steps": 1650026
 }

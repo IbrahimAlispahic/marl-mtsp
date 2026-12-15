@@ -104,7 +104,10 @@ export function ExperimentsPage() {
           {presets.map((p) => (
             <div key={p.id} className="preset">
               <b>{p.title}</b>
-              <span className="hint">{p.runs.join(', ')}</span>
+              {p.description && <span className="hint">{p.description}</span>}
+              <span className="hint">
+                {p.kind === 'eval' ? 'eval preset' : 'arms'}: {(p.arms ?? (Array.isArray(p.runs) ? p.runs : Object.values(p.runs).flat())).join(', ')}
+              </span>
               <div className="btns">
                 {p.variants.map((v) => (
                   <button key={v} onClick={() => launchPreset(p.id, v)} data-testid={`preset-${p.id}-${v}`}>
@@ -144,7 +147,7 @@ function EvalSection() {
   const [episodes, setEpisodes] = useState(100)
   const [seed, setSeed] = useState(10000)
   const [jobs, setJobs] = useState<Job[]>([])
-  const [shownId, setShownId] = useState<string | null>(null)
+  const [shownId, setShownId] = useState<string | null>(null) // stringified Job['id']
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
@@ -161,7 +164,7 @@ function EvalSection() {
     api<Job[]>('/jobs').then(setJobs, () => {})
   }, pending ? 1000 : 4000, [pending])
 
-  const shown = evalJobs.find((j) => j.id === shownId) ?? evalJobs.find((j) => j.status === 'finished') ?? null
+  const shown = evalJobs.find((j) => String(j.id) === shownId) ?? evalJobs.find((j) => j.status === 'finished') ?? null
 
   const submit = async () => {
     let grid
@@ -178,7 +181,7 @@ function EvalSection() {
     try {
       const job = await api<Job>('/jobs/eval', { json: { policies, grid, episodes, seed } })
       setJobs((js) => [job, ...js])
-      setShownId(job.id)
+      setShownId(String(job.id))
       setMsg(`queued eval job ${job.id}`)
     } catch (e) {
       setMsg(String(e))

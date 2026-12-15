@@ -159,10 +159,10 @@ API: `log_metrics(run, step, dict)`, `get_metrics(run, keys=None, since_step=-1)
 | GET | /runs | `[Run]` |
 | GET | /runs/{name}/metrics?keys=a,b&since=-1 | `{key: [[step, value]]}` |
 | POST | /episodes/run | SimConfig → Trajectory (runs to end) |
-| GET | /presets | `[{id, title, variants: ["quick","full"], runs: [...]}]` |
+| GET | /presets | `[{id, title, description, kind: "train"|"eval", variants: ["quick","full"], arms, runs: {variant: [run names]}}]` |
 | POST | /presets/{id}?variant=quick | `[Job]` |
 
-`Job = {id, kind: "train"|"eval", status: queued|running|finished|stopped|failed, name, config, seed, created_at,
+`Job = {id: int, kind: "train"|"eval", status: queued|running|finished|stopped|failed, name, config, seed, created_at,
 started_at, finished_at, progress (0..1), eta_s, run, model, result, error, versions}`.
 `Trajectory = {config: SimConfig, layout: {agents, targets}, frames: [Frame], reference_routes}`.
 
@@ -171,7 +171,8 @@ Client → server (JSON):
 ```jsonc
 {"type": "config", "config": SimConfig}            // (re)builds sim; server replies "init"
 {"type": "control", "action": "play"|"pause"|"step"|"reset"|"restart"|"run_to_end"}
-{"type": "set", "speed"?: number, "selected_agent"?: number, "selection"?: ..., "temperature"?: number, "epsilon"?: number}
+{"type": "set", "speed"?: number, "selected_agent"?: number, "selection"?: ..., "temperature"?: number, "epsilon"?: number,
+ "index"?: 0|1}   // index = which policy a selection/temperature/epsilon change applies to (compare mode)
 ```
 `reset` = new layout (per layout mode), `restart` = same layout again.
 ```ts
@@ -203,3 +204,12 @@ Frame = { // [env] = from env.frame()
 ## 9. WebSocket `/ws/train/{job_id}`
 Server pushes `{"type": "metrics", "data": {key: [[step, value]]}}` (incremental, since last push, ~1 Hz) and
 `{"type": "job", "job": Job}` on status/progress change.
+
+## 10. Additive details (as implemented)
+- `GET /models/{name}` also returns `config` (= train_config), `eval_report_md`, `best_at_env_steps`.
+- `POST /jobs/eval` accepts an optional `name`. Train jobs get run name `<cfg.name>_<UTC timestamp>`; presets use `cfg.name`
+  (suffixed `_2`, `_3`… if the run exists). Models with `meta.shipped == true` cannot be overwritten (409).
+- `POST /jobs/{id}/preview` → 404 until a checkpoint exists.
+- Frames: the initial frame has `actions: []`, `scores: null`; at high speed only the last of several batched steps is sent.
+  `/episodes/run` returns policy 0's frames only.
+- NaN/inf in JSON responses are sent as `null`.

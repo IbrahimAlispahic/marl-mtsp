@@ -101,6 +101,10 @@ button.primary {
   color: var(--accent-fg);
   border-color: var(--accent);
 }
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
 button.danger {
   color: var(--danger);
   border-color: var(--danger);
@@ -486,4 +490,8 @@ pre.md {
   border-radius: 8px;
   padding: 12px;
   width: min(520px, 95vw);
+}
+/* legend: hide the raw (faded) companion of every line; with live: false the x row is omitted, so rows are [raw, smooth, raw, smooth, ...] */
+.chart .u-legend .u-series:nth-child(2n + 1) {
+  display: none;
 }

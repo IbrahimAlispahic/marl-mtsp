@@ -126,9 +126,9 @@
   "created_at": "2026-12-15T11:05:22+00:00",
   "shipped": false,
   "run": "abl_soft_update_hard_full",
-  "env_steps": 1800047,
-  "episodes": 4941,
-  "wall_time_s": 77.9,
-  "best_val_score": 0.7437499999999999,
-  "best_at_env_steps": 1800047
+  "env_steps": 3000099,
+  "episodes": 9027,
+  "wall_time_s": 122.7,
+  "best_val_score": 0.7725,
+  "best_at_env_steps": 2850004
 }

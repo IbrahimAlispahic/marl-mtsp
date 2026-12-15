@@ -119,7 +119,7 @@ export interface ModelDetail extends ModelMeta {
 export type JobStatus = 'queued' | 'running' | 'finished' | 'stopped' | 'failed'
 
 export interface Job {
-  id: string
+  id: number | string // backend uses integer ids
   kind: 'train' | 'eval'
   status: JobStatus
   name: string
@@ -149,8 +149,11 @@ export interface Run {
 export interface Preset {
   id: string
   title: string
+  description?: string
+  kind?: 'train' | 'eval'
   variants: string[]
-  runs: string[]
+  arms?: string[]
+  runs: string[] | Record<string, string[]> // backend: {variant: [run names]}
 }
 
 export type Series = [number, number][]

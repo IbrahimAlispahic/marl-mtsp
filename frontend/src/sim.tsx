@@ -180,7 +180,10 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
 
   // live settings
   useEffect(() => send({ type: 'set', speed }), [speed])
-  useEffect(() => send({ type: 'set', selection, temperature, epsilon }), [selection, temperature, epsilon])
+  useEffect(() => {
+    send({ type: 'set', selection, temperature, epsilon })
+    if (compare) send({ type: 'set', selection, temperature, epsilon, index: 1 }) // backend extension: compare policy
+  }, [selection, temperature, epsilon, compare])
   useEffect(() => send({ type: 'set', selected_agent: selected }), [selected])
 
   // draw canvases whenever state changes
@@ -207,7 +210,11 @@ export function SimPage({ initialPolicy }: { initialPolicy?: string }) {
   useEffect(() => {
     const ro = new ResizeObserver(() => drawAll())
     canvases.current.forEach((c) => c && ro.observe(c))
-    return () => ro.disconnect()
+    window.addEventListener('resize', drawAll) // also fired on theme change
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', drawAll)
+    }
   }, [drawAll])
 
   // ---- controls ----

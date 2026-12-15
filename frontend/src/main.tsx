@@ -34,6 +34,7 @@ function App() {
     localStorage.setItem('theme', theme)
     if (theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme
+    window.dispatchEvent(new Event('resize')) // canvases re-read CSS colours on resize
   }, [theme])
 
   const next: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }

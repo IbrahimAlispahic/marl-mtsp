@@ -27,7 +27,7 @@ export function TrainPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [bad, setBad] = useState<Record<string, string>>({})
   const [jobs, setJobs] = useState<Job[]>([])
-  const [jobId, setJobId] = useState<string | null>(null)
+  const [jobId, setJobId] = useState<Job['id'] | null>(null)
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
@@ -208,7 +208,7 @@ export function TrainPage() {
   )
 }
 
-export function JobsTable({ jobs, selected, onSelect, onAct }: { jobs: Job[]; selected: string | null; onSelect: (id: string) => void; onAct: (j: Job, what: 'stop' | 'relaunch') => void }) {
+export function JobsTable({ jobs, selected, onSelect, onAct }: { jobs: Job[]; selected: Job['id'] | null; onSelect: (id: Job['id']) => void; onAct: (j: Job, what: 'stop' | 'relaunch') => void }) {
   const [preview, setPreview] = useState<{ job: Job; traj: Trajectory } | null>(null)
   const [err, setErr] = useState('')
   const doPreview = async (j: Job) => {
@@ -239,7 +239,7 @@ export function JobsTable({ jobs, selected, onSelect, onAct }: { jobs: Job[]; se
         <tbody>
           {jobs.map((j) => (
             <tr key={j.id} className={j.id === selected ? 'sel' : ''} onClick={() => onSelect(j.id)}>
-              <td title={j.id}>{j.name}</td>
+              <td title={String(j.id)}>{j.name}</td>
               <td>{j.kind}</td>
               <td>
                 <span className={`status ${j.status}`}>{j.status}</span>

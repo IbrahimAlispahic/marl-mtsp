@@ -89,6 +89,7 @@ describe('grid + presets', () => {
   })
   it('extracts preset ids from run names', () => {
     expect(presetOf('abl_target_update_soft', ['target_update', 'per'])).toBe('target_update')
+    expect(presetOf('abl_dqn_vs_reinforce_dqn_full', ['soft_update', 'dqn_vs_reinforce'])).toBe('dqn_vs_reinforce')
     expect(presetOf('abl_per_on', [])).toBe('per')
     expect(presetOf('dqn_general', [])).toBeNull()
   })

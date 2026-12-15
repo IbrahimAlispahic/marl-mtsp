@@ -254,21 +254,25 @@ function fakeMetrics(speed = 1) {
     val_score: curve(10, (x) => x * speed),
   }
 }
+// same shape as the backend's presets.list_presets(): run names abl_<preset>_<arm>_<variant>
 const PRESETS = [
-  { id: 'target_update', title: 'Soft vs hard target update', variants: ['quick', 'full'], runs: ['abl_target_update_soft', 'abl_target_update_hard'] },
-  { id: 'double', title: 'DQN vs Double DQN', variants: ['quick', 'full'], runs: ['abl_double_on', 'abl_double_off'] },
-]
+  ['soft_update', 'Soft vs hard target update', ['soft', 'hard']],
+  ['weight_decay', 'Weight decay', ['wd', 'nowd']],
+].map(([id, title, arms]) => ({
+  id, title, description: `mock preset ${id}`, kind: 'train', variants: ['quick', 'full'], arms,
+  runs: { quick: arms.map((a) => `abl_${id}_${a}_quick`), full: arms.map((a) => `abl_${id}_${a}_full`) },
+}))
 const runs = new Map()
-PRESETS.forEach((p) => p.runs.forEach((r, i) => runs.set(r, { run: { name: r, algo: 'dqn', config: DEFAULTS, status: 'finished', created_at: now(), updated_at: now(), shipped: true }, metrics: fakeMetrics(1 - 0.3 * i) })))
+PRESETS.forEach((p) => p.runs.full.forEach((r, i) => runs.set(r, { run: { name: r, algo: 'dqn', config: DEFAULTS, status: 'finished', created_at: now(), updated_at: now(), shipped: true }, metrics: fakeMetrics(1 - 0.3 * i) })))
 for (const name of models.keys()) runs.set(name, { run: { name, algo: models.get(name).algo, config: DEFAULTS, status: 'finished', created_at: now(), updated_at: now(), shipped: true }, metrics: fakeMetrics() })
 
 // ---------- jobs ----------
 const jobs = new Map()
 let jobSeq = 1
 function newJob(kind, name, config, durationS) {
-  const id = `job${jobSeq++}`
+  const id = jobSeq++
   const job = { id, kind, status: 'running', name, config, seed: 0, created_at: now(), started_at: now(), finished_at: null, progress: 0, eta_s: durationS, run: kind === 'train' ? name : null, model: kind === 'train' ? name : null, result: null, error: null, versions: {}, _t0: Date.now(), _dur: durationS * 1000 }
-  jobs.set(id, job)
+  jobs.set(String(id), job)
   if (kind === 'train') runs.set(name, { run: { name, algo: config.algo, config, status: 'running', created_at: now(), updated_at: now(), shipped: false }, metrics: {} })
   return job
 }
@@ -344,7 +348,7 @@ const routes = [
     const p = PRESETS.find((x) => x.id === m[1])
     if (!p) return [404, { detail: 'no such preset' }]
     const v = url.searchParams.get('variant') ?? 'quick'
-    return p.runs.map((r) => pub(newJob('train', `${r}_${v}_${jobSeq}`, { ...DEFAULTS, name: r }, v === 'quick' ? 20 : 60)))
+    return p.runs[v].map((r) => pub(newJob('train', r, { ...DEFAULTS, name: r }, v === 'quick' ? 20 : 60)))
   }],
 ]
 

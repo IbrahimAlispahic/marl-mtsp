@@ -53,6 +53,9 @@ export function Chart({ title, lines, smoothing, height = 180 }: { title: string
     return out as uPlot.AlignedData
   }, [lines, smoothing])
 
+  const dataRef = useRef(data)
+  dataRef.current = data
+
   useEffect(() => {
     const el = box.current!
     const series: uPlot.Series[] = [{ label: 'step' }]
@@ -67,12 +70,12 @@ export function Chart({ title, lines, smoothing, height = 180 }: { title: string
         width: el.clientWidth || 400,
         height,
         series,
-        legend: { show: lines.length > 1 },
+        legend: { show: lines.length > 1, live: false },
         scales: { x: { time: false } },
         axes: [axis, { ...axis, size: 56 }],
         cursor: { drag: { x: true, y: false } },
       },
-      [[]],
+      dataRef.current,
       el,
     )
     const ro = new ResizeObserver(() => plot.current?.setSize({ width: el.clientWidth, height }))

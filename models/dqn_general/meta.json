@@ -130,9 +130,9 @@
   "created_at": "2026-12-15T11:05:22+00:00",
   "shipped": false,
   "run": "dqn_general",
-  "env_steps": 1250020,
-  "episodes": 2201,
-  "wall_time_s": 71.5,
-  "best_val_score": 0.7491666666666666,
-  "best_at_env_steps": 1250020
+  "env_steps": 7500063,
+  "episodes": 22697,
+  "wall_time_s": 283.1,
+  "best_val_score": 0.8183333333333334,
+  "best_at_env_steps": 7500063
 }
