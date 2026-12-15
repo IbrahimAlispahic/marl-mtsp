@@ -5,7 +5,7 @@
 ```bash
 make setup          # venv + npm ci + Playwright chromium
 make dev            # backend :8000 + frontend :5173 (opens the browser)
-make test           # pytest (77 tests) + vitest (17 tests);  make e2e for the Playwright test
+make test           # pytest (78 tests) + vitest (20 tests);  make e2e for the Playwright test
 make train-default  # retrain all shipped models + ablations + eval reports (~9 min on an M3 Max, 6 workers)
 docker compose up --build   # single container on :8000
 ```
